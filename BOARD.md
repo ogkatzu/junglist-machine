@@ -1,10 +1,9 @@
-# Jungelist Machine — Board
+# Junglist Machine — Board
 
 Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md)
 
 ## 🎯 Next
-- [ ] Decide look & feel (mockups)
-- [ ] Write Phase 1 plan (Chop & Groove)
+- [ ] Review Phase 1 plan (Chop & Groove) in Plannotator — `docs/superpowers/plans/2026-12-15-phase-1-chop-groove.md`
 
 ## 🔨 In Progress
 - _nothing yet_
@@ -50,6 +49,9 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 **Phase 7 — Later**
 - [ ] Other breaks workflow, MP3 export, more presets, Mac app wrapper
 
+**💡 Distant future (side quest, can be a separate agent)**
+- [ ] Beat-synced raytraced animation: a few short pre-rendered POV-Ray clips (steady orb spin, kick "pulse", snare "wobble"), dithered to 256 colours, packed into image strips; the app switches clips to match what's playing and steps frames on the audio clock
+
 ## 🐛 Bugs
 - _none yet_
 
@@ -60,3 +62,4 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - [x] Phase 0: song data model
 - [x] Phase 0: audio engine + transport (play/stop/tempo, Space key)
 - [x] Phase 0: metronome click at 170 BPM
+- [x] Look & feel: Chop + Groove v3 drum-machine panel, Alien Set palette (approved 2026-12-15, `design/mockups/v3/chop-groove.html`)

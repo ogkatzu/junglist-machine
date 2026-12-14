@@ -26,3 +26,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# design: user references never ship; renders are regenerable
+design/refs/
+design/renders/

@@ -167,4 +167,4 @@ Each phase ends with something you can play with.
 - The "Vary" generation rules (within: genre-plausible, editable, undoable).
 
 ## 12. Open — to decide with the owner before Phase 1 UI
-- **Look & feel** of the app (we'll do mockups to react to).
+- ~~**Look & feel** of the app~~ — decided 2026-12-15: drum-machine panel in the Alien Set palette, see `design/DESIGN.md` and `design/mockups/v3/chop-groove.html`.
