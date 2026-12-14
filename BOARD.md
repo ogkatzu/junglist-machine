@@ -3,22 +3,23 @@
 Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md)
 
 ## 🎯 Next
-- [ ] Review Phase 1 plan (Chop & Groove) in Plannotator — `docs/superpowers/plans/2026-12-15-phase-1-chop-groove.md`
+- [ ] Phase 1 polish: deferred review minors (tails after Stop, frozen lamp after eject, no-op undo steps, stale slice readout, sticky load error, buffer key collision, mid-bar start, fader pointercancel, waveform redraw cost) + slice keyboard audition + Redo key + `/unslop` pass on the real screen
+- [ ] Write Phase 2 plan (Timeline, save & export)
 
 ## 🔨 In Progress
-- _nothing yet_
+- [ ] Phase 1 Chop & Groove — built on branch `phase-1-chop-groove`, reviewed and fixed (158 tests). Waiting on: your listen test with a real Amen file, then merge
 
 ## 📋 Backlog
 **Phase 1 — Chop & Groove**
-- [ ] Load break (drag & drop)
-- [ ] Waveform view + auto-chop (8/16/32, by hits)
-- [ ] Draggable slice markers, audition slices
-- [ ] Fit-to-tempo (break length in bars)
-- [ ] Per-slice pitch / reverse / volume / length
-- [ ] Step-grid groove (1/2/4 bars), choke, per-step tweaks
-- [ ] Vary button
-- [ ] Multiple named patterns
-- [ ] Undo/redo
+- [x] Load break (drag & drop)
+- [x] Waveform view + auto-chop (8/16/32, by hits)
+- [x] Draggable slice markers, audition slices
+- [x] Fit-to-tempo (break length in bars)
+- [x] Per-slice pitch / reverse / volume / length
+- [x] Step-grid groove (1/2/4 bars), choke, per-step tweaks
+- [x] Vary button
+- [x] Multiple named patterns
+- [x] Undo/redo
 
 **Phase 2 — Timeline, save & export**
 - [ ] Timeline lanes & clips
