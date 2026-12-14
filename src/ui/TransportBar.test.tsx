@@ -11,6 +11,10 @@ function fakeEngine(): AudioEngine {
     stop: vi.fn(() => { playing = false }),
     setTempo: vi.fn(),
     isPlaying: () => playing,
+    setBreak: vi.fn(),
+    setSong: vi.fn(),
+    audition: vi.fn(async () => {}),
+    onStep: vi.fn(() => () => {}),
   }
 }
 

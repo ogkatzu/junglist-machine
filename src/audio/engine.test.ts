@@ -22,16 +22,48 @@ const fake = vi.hoisted(() => {
     calls.push('Tone.start')
     return Promise.resolve()
   })
-  return { calls, transport, synth, start }
+  type Src = {
+    opts: Record<string, unknown>
+    buffer: unknown
+    start: ReturnType<typeof vi.fn>
+    stop: ReturnType<typeof vi.fn>
+    dispose: ReturnType<typeof vi.fn>
+    playbackRate: { value: number }
+  }
+  const sources: Src[] = []
+  const ToneBufferSource = vi.fn(function (this: Src, opts: Record<string, unknown>) {
+    this.opts = opts
+    this.buffer = opts.url
+    this.playbackRate = { value: (opts.playbackRate as number) ?? 1 }
+    this.start = vi.fn(() => this)
+    this.stop = vi.fn(() => this)
+    this.dispose = vi.fn()
+    ;(this as unknown as { toDestination: () => Src }).toDestination = () => this
+    sources.push(this)
+  })
+  const ToneAudioBuffer = Object.assign(
+    vi.fn(function (this: { src: unknown; reversed: boolean }, src: unknown) { this.src = src; this.reversed = false }),
+    { fromArray: vi.fn((arr: unknown) => ({ src: arr, reversed: true })) },
+  )
+  const draw = { schedule: vi.fn((cb: () => void) => cb()), cancel: vi.fn() }
+  return { calls, transport, synth, start, sources, ToneBufferSource, ToneAudioBuffer, draw }
 })
 
 vi.mock('tone', () => ({
   start: fake.start,
   getTransport: () => fake.transport,
   Synth: vi.fn(function () { return fake.synth }),
+  ToneBufferSource: fake.ToneBufferSource,
+  ToneAudioBuffer: fake.ToneAudioBuffer,
+  getDraw: () => fake.draw,
+  now: () => 10,
 }))
 
 import { createToneEngine } from './engine'
+import { createSong } from '../model/song'
+import { applySongAction } from '../state/songReducer'
+import { chopEqual } from '../model/breakInfo'
+import { emptyStep, setPatternBars } from '../model/pattern'
 
 function scheduledClick(): (time: number) => void {
   const calls = fake.transport.scheduleRepeat.mock.calls as unknown as [(t: number) => void][]
@@ -47,6 +79,124 @@ beforeEach(() => {
   fake.transport.active.clear()
   fake.synth.triggerAttackRelease.mockClear()
   fake.start.mockClear()
+  fake.sources.length = 0
+  fake.draw.cancel.mockClear()
+})
+
+const fakeBuffer = () =>
+  ({ duration: 7.03, sampleRate: 44100, numberOfChannels: 1, length: 4, getChannelData: () => new Float32Array([1, 2, 3, 4]) }) as unknown as AudioBuffer
+
+/** Amen loaded, pattern A = the break in order (2 bars), every 8th step filled so hits are dense. */
+const amenSong = () => {
+  let s = applySongAction(createSong(), {
+    type: 'loadBreak',
+    info: { name: 'AMEN', durationSec: 7.03, bars: 4, originalTempo: 136.6 },
+    slices: chopEqual(7.03, 16).map((x) => ({ ...x, kind: 's' as const })),
+  })
+  for (let i = 0; i < 32; i++) s = applySongAction(s, { type: 'setStep', index: i, patch: { slice: i % 16 } })
+  return s
+}
+
+async function playingSequencer() {
+  const engine = createToneEngine()
+  engine.setBreak(fakeBuffer())
+  engine.setSong(amenSong())
+  await engine.play()
+  return engine
+}
+
+describe('break sequencer', () => {
+  test('each step plays its slice; a new hit cuts the previous one at its own time', async () => {
+    await playingSequencer()
+    const tick = scheduledClick()
+    tick(1)
+    tick(1.1)
+    tick(1.2)
+    expect(fake.sources).toHaveLength(3)
+    const secondStart = fake.sources[1].start.mock.calls[0][0] as number
+    expect(fake.sources[0].stop).toHaveBeenCalledWith(secondStart)
+  })
+
+  test('the hit starts at the slice, plays for its length at the tempo-fit rate, at its volume', async () => {
+    await playingSequencer()
+    scheduledClick()(2)
+    const [t, offset, dur, gain] = fake.sources[0].start.mock.calls[0] as number[]
+    const rate = 170 / 136.6
+    expect(t).toBe(2)
+    expect(offset).toBe(0)
+    expect(dur).toBeCloseTo(7.03 / 16 / rate)
+    expect(gain).toBeCloseTo(0.9)
+    expect(fake.sources[0].playbackRate.value).toBeCloseTo(rate)
+  })
+
+  test('a backwards step plays from the reversed copy of the break', async () => {
+    const engine = await playingSequencer()
+    engine.setSong(applySongAction(amenSong(), { type: 'setStep', index: 0, patch: { reverse: true } }))
+    scheduledClick()(1)
+    expect((fake.sources[0].buffer as { reversed: boolean }).reversed).toBe(true)
+  })
+
+  test('shrinking the pattern while playing wraps the step count', async () => {
+    const engine = await playingSequencer()
+    const seen: Array<number | null> = []
+    engine.onStep((i) => seen.push(i))
+    const tick = scheduledClick()
+    for (let i = 0; i < 20; i++) tick(i)
+    const s = amenSong()
+    engine.setSong({ ...s, patterns: { ...s.patterns, A: setPatternBars(s.patterns.A, 1) } })
+    tick(21)
+    expect(seen[seen.length - 1]).toBe(4)
+  })
+
+  test('changing pattern, bars or tempo while playing never adds a schedule', async () => {
+    const engine = await playingSequencer()
+    engine.setSong(applySongAction(amenSong(), { type: 'setPattern', id: 'B' }))
+    engine.setSong(applySongAction(amenSong(), { type: 'setBars', bars: 4 }))
+    engine.setTempo(180)
+    expect(fake.transport.active.size).toBe(1)
+  })
+
+  test('loading a break while the click plays swaps to one sequencer schedule', async () => {
+    const engine = createToneEngine()
+    await engine.play()
+    engine.setSong(amenSong())
+    engine.setBreak(fakeBuffer())
+    expect(fake.transport.active.size).toBe(1)
+    scheduledClick()(1)
+    expect(fake.sources).toHaveLength(1)
+  })
+
+  test('ejecting while playing goes silent without errors', async () => {
+    const engine = await playingSequencer()
+    engine.setBreak(null)
+    expect(() => scheduledClick()(1)).not.toThrow()
+    expect(fake.sources).toHaveLength(0)
+  })
+
+  test('muted steps make no sound', async () => {
+    const engine = await playingSequencer()
+    engine.setSong(applySongAction(amenSong(), { type: 'setStep', index: 0, patch: { muted: true } }))
+    scheduledClick()(1)
+    expect(fake.sources).toHaveLength(0)
+  })
+
+  test('stop tells listeners there is no current step', async () => {
+    const engine = await playingSequencer()
+    const seen: Array<number | null> = []
+    engine.onStep((i) => seen.push(i))
+    engine.stop()
+    expect(seen).toEqual([null])
+  })
+
+  test('audition plays one hit right now', async () => {
+    const engine = createToneEngine()
+    engine.setBreak(fakeBuffer())
+    engine.setSong(amenSong())
+    await engine.audition({ ...emptyStep(), slice: 3 }, { start: 1, end: 1.5, kind: 's' })
+    expect(fake.sources).toHaveLength(1)
+    expect(fake.sources[0].start.mock.calls[0][0]).toBe(10)
+    expect(fake.sources[0].start.mock.calls[0][1]).toBe(1)
+  })
 })
 
 test('a new engine is set to 170 BPM', () => {

@@ -1,5 +1,8 @@
 import * as Tone from 'tone'
-import { DEFAULT_TEMPO, clampTempo } from '../model/song'
+import type { Slice } from '../model/breakInfo'
+import type { Step } from '../model/pattern'
+import { DEFAULT_TEMPO, clampTempo, type Song } from '../model/song'
+import { planHit, swingDelay, type Hit } from './hits'
 import { isAccent } from './metronome'
 
 export interface AudioEngine {
@@ -10,6 +13,21 @@ export interface AudioEngine {
   /** Clamped; applied live. */
   setTempo(bpm: number): void
   isPlaying(): boolean
+  /** The decoded break, or null to eject. With a break, playback runs the groove instead of the click. */
+  setBreak(buffer: AudioBuffer | null): void
+  /** The latest song; read on every step, so edits are heard on the next 16th. */
+  setSong(song: Song): void
+  /** Plays one hit right now (unlocks audio first). */
+  audition(step: Step, slice: Slice): Promise<void>
+  /** Called with the index of each step as it sounds, and null on stop. Returns unsubscribe. */
+  onStep(cb: (index: number | null) => void): () => void
+}
+
+/** A copy of the break played backwards. Built by hand: Tone's own reverse flips the audio in place. */
+function reversedCopy(buffer: AudioBuffer): Tone.ToneAudioBuffer {
+  const channels: Float32Array[] = []
+  for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(Float32Array.from(buffer.getChannelData(c)).reverse())
+  return Tone.ToneAudioBuffer.fromArray(channels)
 }
 
 export function createToneEngine(): AudioEngine {
@@ -22,6 +40,71 @@ export function createToneEngine(): AudioEngine {
   let scheduleId: number | null = null
   let beat = 0
   let playing = false
+  let mode: 'click' | 'groove' | null = null
+
+  let song: Song | null = null
+  let forward: Tone.ToneAudioBuffer | null = null
+  let backward: Tone.ToneAudioBuffer | null = null
+  let counter = 0
+  let voice: Tone.ToneBufferSource | null = null
+  const listeners = new Set<(index: number | null) => void>()
+  const emit = (index: number | null) => listeners.forEach((cb) => cb(index))
+
+  /** Starts one hit at time and returns its source. */
+  function sound(hit: Hit, time: number): Tone.ToneBufferSource | null {
+    const buf = hit.reverse ? backward : forward
+    if (!buf) return null
+    const src: Tone.ToneBufferSource = new Tone.ToneBufferSource({
+      url: buf,
+      playbackRate: hit.rate,
+      fadeIn: 0.001,
+      fadeOut: 0.004,
+      onended: () => {
+        if (voice === src) voice = null
+      },
+    }).toDestination()
+    // Tone's duration is real time; the hit's is break time, so divide by the playback speed
+    src.start(time, hit.offset, hit.duration / hit.rate, hit.gain)
+    return src
+  }
+
+  function choke(time: number) {
+    try {
+      voice?.stop(time)
+    } catch {
+      // already finished
+    }
+    voice = null
+  }
+
+  function scheduleGroove() {
+    counter = 0
+    scheduleId = transport.scheduleRepeat(
+      (time) => {
+        const s = song
+        const n = counter++
+        if (!s || !s.break || !forward) return
+        const pattern = s.patterns[s.current]
+        const index = n % pattern.steps.length
+        const step = pattern.steps[index]
+        const at = time + swingDelay(index, s.tempo, s.swing)
+        Tone.getDraw().schedule(() => emit(index), at)
+        const hit = planHit(step, step.slice === null ? undefined : s.slices[step.slice], s.break.durationSec, s.tempo, s.break.originalTempo)
+        if (!hit) return
+        choke(at)
+        voice = sound(hit, at)
+      },
+      '16n',
+      0,
+    )
+    mode = 'groove'
+  }
+
+  function clearSchedule() {
+    if (scheduleId !== null) transport.clear(scheduleId)
+    scheduleId = null
+    mode = null
+  }
 
   function scheduleClick() {
     click ??= new Tone.Synth({
@@ -30,6 +113,7 @@ export function createToneEngine(): AudioEngine {
     }).toDestination()
     const synth = click
     beat = 0
+    mode = 'click'
     scheduleId = transport.scheduleRepeat(
       (time) => {
         const accent = isAccent(beat++)
@@ -47,19 +131,50 @@ export function createToneEngine(): AudioEngine {
       await Tone.start()
       if (!playing) return // stopped while audio was unlocking
       transport.position = 0
-      scheduleClick()
+      if (forward) scheduleGroove()
+      else scheduleClick()
       transport.start()
     },
     stop() {
       playing = false
       transport.stop()
       transport.position = 0
-      if (scheduleId !== null) transport.clear(scheduleId)
-      scheduleId = null
+      clearSchedule()
+      choke(Tone.now())
+      Tone.getDraw().cancel(0)
+      emit(null)
     },
     setTempo(bpm) {
       transport.bpm.value = clampTempo(bpm)
     },
     isPlaying: () => playing,
+    setBreak(buffer) {
+      choke(Tone.now())
+      forward = buffer ? new Tone.ToneAudioBuffer(buffer) : null
+      backward = buffer ? reversedCopy(buffer) : null
+      if (playing && forward && mode === 'click') {
+        clearSchedule()
+        scheduleGroove()
+      }
+    },
+    setSong(next) {
+      song = next
+    },
+    async audition(step, slice) {
+      await Tone.start()
+      const s = song
+      if (!s || !s.break || !forward) return
+      const hit = planHit(step, slice, s.break.durationSec, s.tempo, s.break.originalTempo)
+      if (!hit) return
+      const at = Tone.now()
+      choke(at)
+      voice = sound(hit, at)
+    },
+    onStep(cb) {
+      listeners.add(cb)
+      return () => {
+        listeners.delete(cb)
+      }
+    },
   }
 }
