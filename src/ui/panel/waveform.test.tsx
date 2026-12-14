@@ -1,0 +1,74 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { chopEqual } from '../../model/breakInfo'
+import { fakeAudioBuffer } from '../../test/fakeAudio'
+import { WaveWindow } from './Waveform'
+import { markerNear, sliceAt, timeToX, xToTime } from './waveGeometry'
+
+describe('wave geometry', () => {
+  test('time and x convert both ways', () => {
+    expect(timeToX(2, 8, 800)).toBe(200)
+    expect(xToTime(200, 8, 800)).toBe(2)
+  })
+
+  test('finds the slice under a time', () => {
+    expect(sliceAt(0.3, chopEqual(4, 4))).toBe(0)
+    expect(sliceAt(3.5, chopEqual(4, 4))).toBe(3)
+    expect(sliceAt(9, chopEqual(4, 4))).toBe(-1)
+  })
+
+  test('finds a marker within 6 px', () => {
+    expect(markerNear(101, chopEqual(4, 4), 4, 400)).toBe(1)
+    expect(markerNear(150, chopEqual(4, 4), 4, 400)).toBe(-1)
+  })
+})
+
+describe('WaveWindow', () => {
+  const slices = chopEqual(7.03, 16).map((s) => ({ ...s, kind: 's' as const }))
+  const setup = (bars = 4) => {
+    const props = {
+      buffer: fakeAudioBuffer(new Float32Array(1000)),
+      info: { name: 'AMEN', durationSec: 7.03, bars, originalTempo: 136.6 },
+      slices,
+      chop: 16 as const,
+      selectedSlice: 2,
+      playheadSec: null,
+      onPickSlice: vi.fn(),
+      onMoveMarker: vi.fn(),
+      onChop: vi.fn(),
+      onSetBreakBars: vi.fn(),
+    }
+    render(<WaveWindow {...props} />)
+    return props
+  }
+
+  test('labels the waveform with its slice count and reads out the break', () => {
+    setup()
+    expect(screen.getByRole('img', { name: 'Break waveform, 16 slices' })).toBeInTheDocument()
+    expect(screen.getByText('136.6 BPM')).toBeInTheDocument()
+    expect(screen.getByText('03 / 16')).toBeInTheDocument()
+  })
+
+  test('HITS chops by hits', async () => {
+    const p = setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Chop by hits' }))
+    expect(p.onChop).toHaveBeenCalledWith('hits')
+  })
+
+  test('the current chop has its lamp lit', () => {
+    setup()
+    expect(screen.getByRole('button', { name: 'Chop into 16' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('longer break length goes 4 → 8 bars', async () => {
+    const p = setup(4)
+    await userEvent.click(screen.getByRole('button', { name: 'Break is longer' }))
+    expect(p.onSetBreakBars).toHaveBeenCalledWith(8)
+  })
+
+  test('cannot go past 8 bars', () => {
+    setup(8)
+    expect(screen.getByRole('button', { name: 'Break is longer' })).toBeDisabled()
+  })
+})

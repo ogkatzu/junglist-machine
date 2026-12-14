@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createToneEngine, type AudioEngine } from './audio/engine'
-import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakFile } from './audio/load'
-import type { BreakInfo } from './model/breakInfo'
+import { detectOnsets } from './audio/analysis/onsets'
+import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakFile, kindsFor, mono } from './audio/load'
+import { chopEqual, slicesFromOnsets, type BreakInfo, type ChopMode } from './model/breakInfo'
+import { emptyStep } from './model/pattern'
 import { useSong } from './state/useSong'
 import { Cartridge } from './ui/panel/Cartridge'
 import { Chassis } from './ui/panel/Chassis'
 import { EmptyWindow } from './ui/panel/EmptyWindow'
 import { Header } from './ui/panel/Header'
+import { WaveWindow } from './ui/panel/Waveform'
 import { TransportBar } from './ui/TransportBar'
 
 const breakKey = (b: BreakInfo) => `${b.name}|${b.durationSec}`
@@ -17,8 +20,11 @@ function App() {
   // decoded audio per break, so undoing a load or an eject finds the right sound again
   const [buffers, setBuffers] = useState<ReadonlyMap<string, AudioBuffer>>(() => new Map())
   const [error, setError] = useState<string | null>(null)
+  const [selectedSlice, setSelectedSlice] = useState<number | null>(null)
 
   const buffer = song.break ? (buffers.get(breakKey(song.break)) ?? null) : null
+
+  const samples = useMemo(() => (buffer ? mono(buffer) : null), [buffer])
 
   useEffect(() => engine.setTempo(song.tempo), [engine, song.tempo])
   useEffect(() => engine.setSong(song), [engine, song])
@@ -30,10 +36,27 @@ function App() {
       const { info, slices } = await analyseBreak(decoded, breakNameFromFile(file.name))
       setBuffers((m) => new Map(m).set(breakKey(info), decoded))
       setError(null)
+      setSelectedSlice(null)
       dispatch({ type: 'loadBreak', info, slices })
     } catch (e) {
       setError(e instanceof BreakLoadError ? e.message : 'Something went wrong loading that file. Try another one.')
     }
+  }
+
+  function chop(mode: ChopMode) {
+    if (!buffer || !samples || !song.break) return
+    const spans =
+      mode === 'hits'
+        ? slicesFromOnsets(detectOnsets(samples, buffer.sampleRate), song.break.durationSec)
+        : chopEqual(song.break.durationSec, mode)
+    setSelectedSlice(null)
+    dispatch({ type: 'setChop', chop: mode, slices: kindsFor(spans, samples, buffer.sampleRate) })
+  }
+
+  function pickSlice(i: number) {
+    setSelectedSlice(i)
+    const slice = song.slices[i]
+    if (slice) void engine.audition({ ...emptyStep(), slice: i }, slice)
   }
 
   return (
@@ -56,15 +79,26 @@ function App() {
           />
           <div className="window plate">
             <div className="strip">BREAK · WAVEFORM</div>
-            {song.break ? (
-              <div className="bezel">
+            {song.break && buffer ? (
+              <>
                 {error && (
                   <p role="alert" className="loaderr">
                     {error}
                   </p>
                 )}
-                <div className="screen" />
-              </div>
+                <WaveWindow
+                  buffer={buffer}
+                  info={song.break}
+                  slices={song.slices}
+                  chop={song.chop}
+                  selectedSlice={selectedSlice}
+                  playheadSec={null}
+                  onPickSlice={pickSlice}
+                  onMoveMarker={(boundary, time) => dispatch({ type: 'moveMarker', boundary, time })}
+                  onChop={chop}
+                  onSetBreakBars={(bars) => dispatch({ type: 'setBreakBars', bars })}
+                />
+              </>
             ) : (
               <EmptyWindow error={error} onLoadFile={(f) => void loadFile(f)} />
             )}

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import App from './App'
@@ -35,8 +35,9 @@ test('a failed load shows the error and keeps the break that was loaded', async 
   render(<App />)
   const input = screen.getByLabelText('Choose a break file')
   await user.upload(input, new File(['x'], 'amen.wav', { type: 'audio/wav' }))
-  expect(await screen.findByText('AMEN')).toBeInTheDocument()
+  const label = () => document.querySelector('.clabel b')?.textContent
+  await waitFor(() => expect(label()).toBe('AMEN'))
   await user.upload(input, new File(['x'], 'notes.txt', { type: 'audio/wav' }))
   expect(await screen.findByRole('alert')).toHaveTextContent("That file isn't audio we can read")
-  expect(screen.getByText('AMEN')).toBeInTheDocument()
+  expect(label()).toBe('AMEN')
 })
