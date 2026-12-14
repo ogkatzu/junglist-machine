@@ -12,6 +12,7 @@ import {
   type Step,
 } from '../model/pattern'
 import { clampTempo, type Song } from '../model/song'
+import { mulberry32, vary } from '../model/vary'
 import { push, redo, undo, type History } from './history'
 
 export type SongAction =
@@ -68,7 +69,7 @@ export function applySongAction(s: Song, a: SongAction): Song {
     case 'setBars':
       return withCurrent(s, (p) => (p.bars === a.bars ? p : setPatternBars(p, a.bars)))
     case 'vary':
-      return s // implemented in Task 5
+      return withCurrent(s, (p) => vary(p, s.slices, mulberry32(a.seed)))
     case 'setTempo': {
       const tempo = clampTempo(a.bpm)
       return tempo === s.tempo ? s : { ...s, tempo }
