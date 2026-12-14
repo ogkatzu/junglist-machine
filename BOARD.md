@@ -3,20 +3,14 @@
 Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md)
 
 ## 🎯 Next
-- [ ] Review Phase 0 plan & choose execution method
+- [ ] Decide look & feel (mockups)
+- [ ] Write Phase 1 plan (Chop & Groove)
 
 ## 🔨 In Progress
 - _nothing yet_
 
 ## 📋 Backlog
-**Phase 0 — Foundation**
-- [ ] Project setup (Vite + TypeScript + React + Tone.js)
-- [ ] Song data model
-- [ ] Audio engine skeleton + transport (play/stop/tempo, Space key)
-- [ ] Metronome click at 170 BPM
-
 **Phase 1 — Chop & Groove**
-- [ ] Decide look & feel (mockups)
 - [ ] Load break (drag & drop)
 - [ ] Waveform view + auto-chop (8/16/32, by hits)
 - [ ] Draggable slice markers, audition slices
@@ -62,3 +56,7 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 ## ✅ Done
 - [x] Brainstorm & design spec (approved 2026-12-14)
 - [x] Phase 0 implementation plan written (2026-12-14)
+- [x] Phase 0: project setup (Vite + TypeScript + React + Tone.js)
+- [x] Phase 0: song data model
+- [x] Phase 0: audio engine + transport (play/stop/tempo, Space key)
+- [x] Phase 0: metronome click at 170 BPM
