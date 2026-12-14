@@ -11,7 +11,7 @@ function App() {
 
   return (
     <main>
-      <h1>Jungelist Machine</h1>
+      <h1>Junglist Machine</h1>
       <TransportBar
         engine={engine}
         tempo={song.tempo}

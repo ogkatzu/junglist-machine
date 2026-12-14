@@ -13,7 +13,7 @@ vi.mock('./audio/engine', () => ({
 
 test('shows the title, a Play button and the tempo at 170', () => {
   render(<App />)
-  expect(screen.getByRole('heading', { name: 'Jungelist Machine' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Junglist Machine' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
   expect(screen.getByLabelText('Tempo')).toHaveValue(170)
 })
