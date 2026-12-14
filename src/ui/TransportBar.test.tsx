@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { AudioEngine } from '../audio/engine'
@@ -85,4 +85,20 @@ test('Space after clicking Play stops exactly once (focused button is not toggle
   expect(engine.stop).toHaveBeenCalledTimes(1)
   expect(engine.play).toHaveBeenCalledTimes(1)
   expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+})
+
+test('if audio refuses to start, the button goes back to Play', async () => {
+  const { engine, user } = setup()
+  vi.mocked(engine.play).mockRejectedValueOnce(new Error('not allowed'))
+  await user.click(screen.getByRole('button', { name: 'Play' }))
+  expect(await screen.findByRole('button', { name: 'Play' })).toBeInTheDocument()
+})
+
+test('holding Space down (key auto-repeat) does not keep toggling', () => {
+  const { engine } = setup()
+  fireEvent.keyDown(document.body, { key: ' ', code: 'Space' })
+  fireEvent.keyDown(document.body, { key: ' ', code: 'Space', repeat: true })
+  fireEvent.keyDown(document.body, { key: ' ', code: 'Space', repeat: true })
+  expect(engine.play).toHaveBeenCalledTimes(1)
+  expect(engine.stop).not.toHaveBeenCalled()
 })

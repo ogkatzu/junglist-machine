@@ -35,7 +35,7 @@ export function TransportBar({ engine, tempo, onTempoChange }: Props) {
       setPlaying(false)
     } else {
       setPlaying(true)
-      void engine.play()
+      engine.play().catch(() => setPlaying(false)) // audio refused to start
     }
   }
   const onSpace = useEffectEvent(toggle)
@@ -45,6 +45,7 @@ export function TransportBar({ engine, tempo, onTempoChange }: Props) {
       if (e.code !== 'Space' && e.key !== ' ') return
       if (isTypingTarget(e.target)) return
       e.preventDefault() // also stops a focused button from "clicking" on Space
+      if (e.repeat) return // holding Space down is one press
       onSpace()
     }
     window.addEventListener('keydown', onKeyDown)

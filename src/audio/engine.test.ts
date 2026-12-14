@@ -7,7 +7,14 @@ const fake = vi.hoisted(() => {
     position: 0 as number | string,
     start: vi.fn(() => calls.push('transport.start')),
     stop: vi.fn(() => calls.push('transport.stop')),
-    scheduleRepeat: vi.fn(),
+    active: new Set<number>(),
+    nextId: 0,
+    scheduleRepeat: vi.fn((): number => {
+      const id = transport.nextId++
+      transport.active.add(id)
+      return id
+    }),
+    clear: vi.fn((id: number) => { transport.active.delete(id) }),
   }
   const synth = { triggerAttackRelease: vi.fn(), toDestination: vi.fn() }
   synth.toDestination.mockReturnValue(synth)
@@ -27,7 +34,8 @@ vi.mock('tone', () => ({
 import { createToneEngine } from './engine'
 
 function scheduledClick(): (time: number) => void {
-  return fake.transport.scheduleRepeat.mock.calls[0][0]
+  const calls = fake.transport.scheduleRepeat.mock.calls as unknown as [(t: number) => void][]
+  return calls[calls.length - 1][0]
 }
 
 beforeEach(() => {
@@ -36,6 +44,7 @@ beforeEach(() => {
   fake.transport.start.mockClear()
   fake.transport.stop.mockClear()
   fake.transport.scheduleRepeat.mockClear()
+  fake.transport.active.clear()
   fake.synth.triggerAttackRelease.mockClear()
   fake.start.mockClear()
 })
@@ -52,13 +61,25 @@ test('play unlocks audio before starting the transport', async () => {
   expect(engine.isPlaying()).toBe(true)
 })
 
-test('rapid play/stop/play/play schedules the click only once and ignores the extra play', async () => {
+test('an engine that is never played schedules nothing', () => {
+  createToneEngine()
+  expect(fake.transport.scheduleRepeat).not.toHaveBeenCalled()
+})
+
+test('stop clears the click schedule', async () => {
+  const engine = createToneEngine()
+  await engine.play()
+  engine.stop()
+  expect(fake.transport.active.size).toBe(0)
+})
+
+test('rapid play/stop/play/play leaves exactly one click schedule and ignores the extra play', async () => {
   const engine = createToneEngine()
   await engine.play()
   engine.stop()
   await engine.play()
   await engine.play()
-  expect(fake.transport.scheduleRepeat).toHaveBeenCalledTimes(1)
+  expect(fake.transport.active.size).toBe(1)
   expect(fake.transport.start).toHaveBeenCalledTimes(2)
 })
 
@@ -80,12 +101,13 @@ test('stop pressed while audio is still unlocking keeps it stopped', async () =>
 test('after stop then play, the first click is the accented one', async () => {
   const engine = createToneEngine()
   await engine.play()
-  const click = scheduledClick()
-  click(0); click(0.35)
+  const first = scheduledClick()
+  first(0); first(0.35)
   engine.stop()
   expect(fake.transport.position).toBe(0)
   await engine.play()
   fake.synth.triggerAttackRelease.mockClear()
+  const click = scheduledClick()
   click(1)
   expect(fake.synth.triggerAttackRelease.mock.calls[0][0]).toBe('C6')
   click(1.35)
