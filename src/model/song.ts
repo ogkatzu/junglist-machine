@@ -1,3 +1,6 @@
+import type { BreakInfo, ChopMode, Slice } from './breakInfo'
+import { emptyPattern, type Pattern, type PatternId } from './pattern'
+
 export type NoteName =
   | 'C' | 'C#' | 'D' | 'D#' | 'E' | 'F'
   | 'F#' | 'G' | 'G#' | 'A' | 'A#' | 'B'
@@ -13,6 +16,12 @@ export interface Song {
   /** 0–0.3 */
   swing: number
   key: { root: NoteName; scale: ScaleName }
+  /** the loaded break, or null before one is loaded (the audio itself lives outside the song) */
+  break: BreakInfo | null
+  chop: ChopMode
+  slices: Slice[]
+  patterns: Record<PatternId, Pattern>
+  current: PatternId
 }
 
 export const TEMPO_MIN = 150
@@ -26,6 +35,11 @@ export function createSong(name = 'Untitled'): Song {
     tempo: DEFAULT_TEMPO,
     swing: 0.1,
     key: { root: 'A', scale: 'natural-minor' },
+    break: null,
+    chop: 16,
+    slices: [],
+    patterns: { A: emptyPattern(2), B: emptyPattern(2), C: emptyPattern(2) },
+    current: 'A',
   }
 }
 

@@ -2,13 +2,25 @@ import { clampTempo, createSong, setTempo } from './song'
 
 describe('createSong', () => {
   test('has genre defaults: 170 BPM, subtle swing, A minor', () => {
-    expect(createSong()).toEqual({
+    expect(createSong()).toMatchObject({
       version: 1,
       name: 'Untitled',
       tempo: 170,
       swing: 0.1,
       key: { root: 'A', scale: 'natural-minor' },
     })
+  })
+
+  test('starts with no break, 16 slices and empty 2-bar patterns A, B and C', () => {
+    const s = createSong()
+    expect(s.break).toBeNull()
+    expect(s.chop).toBe(16)
+    expect(s.slices).toEqual([])
+    expect(s.current).toBe('A')
+    for (const id of ['A', 'B', 'C'] as const) {
+      expect(s.patterns[id].steps).toHaveLength(32)
+      expect(s.patterns[id].steps.every((st) => st.slice === null)).toBe(true)
+    }
   })
 
   test('survives a JSON round trip unchanged', () => {

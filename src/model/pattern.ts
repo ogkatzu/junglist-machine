@@ -1,0 +1,77 @@
+import { remapSliceIndex } from './breakInfo'
+
+export const STEPS_PER_BAR = 16
+export type PatternId = 'A' | 'B' | 'C'
+export type PatternBars = 1 | 2 | 4
+
+export interface Step {
+  /** index into song.slices, or null for silence */
+  slice: number | null
+  /** semitones, -12..12 */
+  pitch: number
+  /** 0..1 */
+  volume: number
+  /** fraction of the slice that plays, 0.1..1 */
+  length: number
+  reverse: boolean
+  muted: boolean
+}
+
+export interface Pattern {
+  bars: PatternBars
+  /** bars * 16 steps */
+  steps: Step[]
+}
+
+export function emptyStep(): Step {
+  return { slice: null, pitch: 0, volume: 0.9, length: 1, reverse: false, muted: false }
+}
+
+export function emptyPattern(bars: PatternBars = 2): Pattern {
+  return { bars, steps: Array.from({ length: bars * STEPS_PER_BAR }, emptyStep) }
+}
+
+/** The break playing in order: each slice sits on the step where it falls in the original. */
+export function originalOrderPattern(
+  bars: PatternBars,
+  sliceStarts: number[],
+  breakDurationSec: number,
+  breakBars: number,
+): Pattern {
+  const p = emptyPattern(bars)
+  const total = bars * STEPS_PER_BAR
+  const breakSteps = breakBars * STEPS_PER_BAR
+  for (let offset = 0; offset < total; offset += breakSteps) {
+    sliceStarts.forEach((start, k) => {
+      const at = offset + Math.round((start / breakDurationSec) * breakSteps)
+      if (at < total) p.steps[at] = { ...p.steps[at], slice: k }
+    })
+  }
+  return p
+}
+
+export function setPatternBars(p: Pattern, bars: PatternBars): Pattern {
+  const total = bars * STEPS_PER_BAR
+  const steps = Array.from({ length: total }, (_, i) => ({ ...p.steps[i % p.steps.length] }))
+  return { bars, steps }
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+export function updateStep(p: Pattern, index: number, patch: Partial<Step>): Pattern {
+  if (index < 0 || index >= p.steps.length) return p
+  const next = { ...p.steps[index], ...patch }
+  next.pitch = clamp(Math.round(next.pitch), -12, 12)
+  next.volume = clamp(next.volume, 0, 1)
+  next.length = clamp(next.length, 0.1, 1)
+  const steps = p.steps.slice()
+  steps[index] = next
+  return { ...p, steps }
+}
+
+export function remapPattern(p: Pattern, oldCount: number, newCount: number): Pattern {
+  return {
+    ...p,
+    steps: p.steps.map((s) => (s.slice === null ? s : { ...s, slice: remapSliceIndex(s.slice, oldCount, newCount) })),
+  }
+}
