@@ -1,0 +1,72 @@
+import type { PatternBars, PatternId } from '../../model/pattern'
+import type { SongAction } from '../../state/songReducer'
+import { Key } from './Key'
+import { Led } from './Led'
+
+const PATTERNS: PatternId[] = ['A', 'B', 'C']
+const BARS: PatternBars[] = [1, 2, 4]
+
+/** Tempo and swing LEDs, pattern and bar keys, Vary and Undo. */
+export function TransportRow({
+  tempo,
+  swing,
+  current,
+  bars,
+  canUndo,
+  dispatch,
+}: {
+  tempo: number
+  swing: number
+  current: PatternId
+  bars: PatternBars
+  canUndo: boolean
+  dispatch(a: SongAction): void
+}) {
+  const pct = Math.round(swing * 100)
+  return (
+    <section className="rowB">
+      <div className="grp">
+        <div className="sect">TEMPO</div>
+        <div className="tempo" role="group" aria-label="Tempo">
+          <div className="ledbox">
+            <Led text={tempo.toFixed(1)} size={40} />
+          </div>
+          <div className="updown">
+            <Key label="UP" ariaLabel="Tempo up" variant="dark" onPress={() => dispatch({ type: 'setTempo', bpm: Math.round(tempo) + 1 })} />
+            <Key label="DOWN" ariaLabel="Tempo down" variant="dark" onPress={() => dispatch({ type: 'setTempo', bpm: Math.round(tempo) - 1 })} />
+          </div>
+        </div>
+      </div>
+      <div className="grp">
+        <div className="sect">SWING</div>
+        <div className="tempo" role="group" aria-label="Swing">
+          <div className="ledbox">
+            <Led text={String(pct)} size={40} />
+          </div>
+          <div className="updown">
+            <Key label="UP" ariaLabel="Swing up" variant="dark" onPress={() => dispatch({ type: 'setSwing', swing: (pct + 1) / 100 })} />
+            <Key label="DOWN" ariaLabel="Swing down" variant="dark" onPress={() => dispatch({ type: 'setSwing', swing: (pct - 1) / 100 })} />
+          </div>
+        </div>
+      </div>
+      <div className="grp">
+        <div className="sect">PATTERN</div>
+        <div className="keys">
+          {PATTERNS.map((p) => (
+            <Key key={p} under={p} ariaLabel={`Pattern ${p}`} lamp={current === p} pressed={current === p} onPress={() => dispatch({ type: 'setPattern', id: p })} />
+          ))}
+        </div>
+      </div>
+      <div className="grp">
+        <div className="sect">BARS</div>
+        <div className="keys">
+          {BARS.map((b) => (
+            <Key key={b} under={String(b)} ariaLabel={b === 1 ? '1 bar' : `${b} bars`} lamp={bars === b} pressed={bars === b} onPress={() => dispatch({ type: 'setBars', bars: b })} />
+          ))}
+          <Key label="VARY" variant="go" title="A fresh jungle re-edit of this pattern" onPress={() => dispatch({ type: 'vary', seed: Date.now() })} />
+          <Key label="UNDO" variant="dark" disabled={!canUndo} onPress={() => dispatch({ type: 'undo' })} />
+        </div>
+      </div>
+    </section>
+  )
+}

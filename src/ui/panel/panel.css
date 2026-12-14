@@ -165,3 +165,17 @@ canvas.wave{cursor:crosshair;touch-action:none}
 .ftrack{cursor:ns-resize;outline:none}
 .ftrack:focus-visible{box-shadow:0 0 0 2px var(--silk)}
 .ftrack[aria-disabled="true"]{cursor:default;opacity:.45}
+.updown{display:flex;flex-direction:column;gap:6px}
+.barsel{display:flex;align-items:flex-end;gap:12px;margin-top:4px}
+.barsel .lab{padding-bottom:20px;margin-right:4px}
+.legend span{display:flex;align-items:center;gap:6px}
+button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mono',monospace}
+.lrow .dot{display:block;width:3px;height:3px;background:#3a2140}
+.step .key:disabled .cap{filter:saturate(.3) brightness(.55)}
+.step .tagd b{min-width:18px;text-align:center}
+.cartridge .clabel{white-space:nowrap;gap:8px;align-items:baseline}.cartridge .clabel b{font-size:12px;overflow:hidden;text-overflow:clip}
+/* the canvas must not size its own box: it is drawn to whatever the screen gives it */
+.bezel .screen{position:relative;overflow:hidden}
+.bezel .screen canvas.wave{position:absolute;inset:4px 4px 0 4px;width:calc(100% - 8px);height:calc(100% - 4px)}
+.window{min-height:0;overflow:hidden}
+.rowA{min-height:0}

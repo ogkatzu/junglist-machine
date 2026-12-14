@@ -1,14 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import App from './App'
 
-const fake = vi.hoisted(() => ({ decode: vi.fn() }))
+const fake = vi.hoisted(() => ({ decode: vi.fn(), play: vi.fn(async () => {}), stop: vi.fn() }))
 
 vi.mock('./audio/engine', () => ({
   createToneEngine: () => ({
-    play: vi.fn(async () => {}),
-    stop: vi.fn(),
+    play: fake.play,
+    stop: fake.stop,
     setTempo: vi.fn(),
     isPlaying: () => false,
     setBreak: vi.fn(),
@@ -21,11 +21,56 @@ vi.mock('./audio/engine', () => ({
 
 import { fakeAudioBuffer } from './test/fakeAudio'
 
-test('shows the title, a Play button and the tempo at 170', () => {
+beforeEach(() => {
+  fake.play.mockClear()
+  fake.stop.mockClear()
+})
+
+test('shows the title, a Play key and the tempo at 170', () => {
   render(<App />)
   expect(screen.getByRole('heading', { name: 'Junglist Machine' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
-  expect(screen.getByLabelText('Tempo')).toHaveValue(170)
+  expect(within(screen.getByRole('group', { name: 'Tempo' })).getByRole('img', { name: '170.0' })).toBeInTheDocument()
+})
+
+test('Space after clicking Play stops exactly once', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Play' }))
+  await user.keyboard(' ')
+  expect(fake.play).toHaveBeenCalledTimes(1)
+  expect(fake.stop).toHaveBeenCalledTimes(1)
+})
+
+test('if audio refuses to start, Play is no longer lit', async () => {
+  const user = userEvent.setup()
+  fake.play.mockRejectedValueOnce(new Error('not allowed'))
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Play' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'false'))
+})
+
+test('Cmd+Z undoes a tempo change', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Tempo up' }))
+  expect(within(screen.getByRole('group', { name: 'Tempo' })).getByRole('img', { name: '171.0' })).toBeInTheDocument()
+  fireEvent.keyDown(document.body, { key: 'z', metaKey: true })
+  expect(within(screen.getByRole('group', { name: 'Tempo' })).getByRole('img', { name: '170.0' })).toBeInTheDocument()
+})
+
+test('after loading a break, picking a step then a slice puts that slice on the step', async () => {
+  const user = userEvent.setup()
+  fake.decode.mockResolvedValueOnce(fakeAudioBuffer(new Float32Array(Math.round(7.03 * 44100))))
+  render(<App />)
+  await user.upload(screen.getByLabelText('Choose a break file'), new File(['x'], 'amen.wav', { type: 'audio/wav' }))
+  const second = await screen.findByRole('button', { name: /^Step 2: empty/ })
+  await user.click(second)
+  expect(screen.getByText(/STEP 1\.2/)).toBeInTheDocument()
+  const canvas = screen.getByRole('img', { name: 'Break waveform, 16 slices' })
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1600, height: 200, right: 1600, bottom: 200, x: 0, y: 0, toJSON() {} })
+  fireEvent.pointerDown(canvas, { clientX: 550, clientY: 100 })
+  expect(screen.getByRole('button', { name: /^Step 2: slice 06/ })).toBeInTheDocument()
 })
 
 test('a failed load shows the error and keeps the break that was loaded', async () => {

@@ -1,37 +1,61 @@
 import { useEffect, useMemo, useState } from 'react'
-import { createToneEngine, type AudioEngine } from './audio/engine'
 import { detectOnsets } from './audio/analysis/onsets'
+import { createToneEngine, type AudioEngine } from './audio/engine'
 import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakFile, kindsFor, mono } from './audio/load'
 import { chopEqual, slicesFromOnsets, type BreakInfo, type ChopMode } from './model/breakInfo'
-import { emptyStep } from './model/pattern'
+import { STEPS_PER_BAR, emptyStep } from './model/pattern'
 import { useSong } from './state/useSong'
 import { Cartridge } from './ui/panel/Cartridge'
 import { Chassis } from './ui/panel/Chassis'
 import { EmptyWindow } from './ui/panel/EmptyWindow'
 import { Header } from './ui/panel/Header'
-import { WaveWindow } from './ui/panel/Waveform'
 import { PictoDefs } from './ui/panel/Picto'
 import { SlicePanel } from './ui/panel/SlicePanel'
-import { TransportBar } from './ui/TransportBar'
+import { StepSection } from './ui/panel/StepSection'
+import { TransportRow } from './ui/panel/TransportRow'
+import { useKeyboard } from './ui/panel/useKeyboard'
+import { WaveWindow } from './ui/panel/Waveform'
 
 const breakKey = (b: BreakInfo) => `${b.name}|${b.durationSec}`
 
+/** Fits the 1440×900 panel into smaller windows. */
+function usePanelZoom(): number {
+  const fit = () => Math.min(1, window.innerWidth / 1440, window.innerHeight / 900)
+  const [zoom, setZoom] = useState(fit)
+  useEffect(() => {
+    const onResize = () => setZoom(fit())
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return zoom
+}
+
 function App() {
-  const { song, dispatch } = useSong()
+  const { song, dispatch, canUndo } = useSong()
   const [engine] = useState<AudioEngine>(createToneEngine)
   // decoded audio per break, so undoing a load or an eject finds the right sound again
   const [buffers, setBuffers] = useState<ReadonlyMap<string, AudioBuffer>>(() => new Map())
   const [error, setError] = useState<string | null>(null)
-  const [selectedSlice, setSelectedSlice] = useState<number | null>(null)
+  const [pickedSlice, setPickedSlice] = useState<number | null>(null)
   const [selectedStep, setSelectedStep] = useState<number | null>(null)
+  const [viewBar, setViewBar] = useState(0)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [playingStep, setPlayingStep] = useState<number | null>(null)
+  const zoom = usePanelZoom()
 
   const buffer = song.break ? (buffers.get(breakKey(song.break)) ?? null) : null
-
   const samples = useMemo(() => (buffer ? mono(buffer) : null), [buffer])
+  const pattern = song.patterns[song.current]
+  const selected = selectedStep !== null && selectedStep < pattern.steps.length ? selectedStep : null
+  const step = selected !== null ? pattern.steps[selected] : null
+  const stepSlice = step && step.slice !== null ? (song.slices[step.slice] ?? null) : null
+  const shownBar = playingStep !== null ? Math.floor(playingStep / STEPS_PER_BAR) : Math.min(viewBar, pattern.bars - 1)
+  const playingSlice = playingStep !== null ? pattern.steps[playingStep]?.slice : null
 
   useEffect(() => engine.setTempo(song.tempo), [engine, song.tempo])
   useEffect(() => engine.setSong(song), [engine, song])
   useEffect(() => engine.setBreak(buffer), [engine, buffer])
+  useEffect(() => engine.onStep(setPlayingStep), [engine])
 
   async function loadFile(file: File) {
     try {
@@ -39,7 +63,7 @@ function App() {
       const { info, slices } = await analyseBreak(decoded, breakNameFromFile(file.name))
       setBuffers((m) => new Map(m).set(breakKey(info), decoded))
       setError(null)
-      setSelectedSlice(null)
+      setPickedSlice(null)
       setSelectedStep(null)
       dispatch({ type: 'loadBreak', info, slices })
     } catch (e) {
@@ -53,23 +77,55 @@ function App() {
       mode === 'hits'
         ? slicesFromOnsets(detectOnsets(samples, buffer.sampleRate), song.break.durationSec)
         : chopEqual(song.break.durationSec, mode)
-    setSelectedSlice(null)
+    setPickedSlice(null)
     dispatch({ type: 'setChop', chop: mode, slices: kindsFor(spans, samples, buffer.sampleRate) })
   }
 
+  /** Clicking a slice hears it, and puts it on the selected step if there is one. */
   function pickSlice(i: number) {
-    setSelectedSlice(i)
     const slice = song.slices[i]
-    if (slice) void engine.audition({ ...emptyStep(), slice: i }, slice)
+    if (!slice) return
+    setPickedSlice(i)
+    if (selected !== null) {
+      dispatch({ type: 'setStep', index: selected, patch: { slice: i } })
+      void engine.audition({ ...pattern.steps[selected], slice: i, muted: false }, slice)
+    } else {
+      void engine.audition({ ...emptyStep(), slice: i }, slice)
+    }
   }
 
-  const pattern = song.patterns[song.current]
-  const step = selectedStep !== null && selectedStep < pattern.steps.length ? pattern.steps[selectedStep] : null
-  const stepSlice = step && step.slice !== null ? (song.slices[step.slice] ?? null) : null
+  function selectStep(i: number) {
+    setSelectedStep(i)
+    setViewBar(Math.floor(i / STEPS_PER_BAR))
+    const st = pattern.steps[i]
+    const sl = st && st.slice !== null ? song.slices[st.slice] : undefined
+    if (st && sl && !isPlaying) void engine.audition({ ...st, muted: false }, sl)
+  }
+
+  function play() {
+    if (isPlaying) return
+    setIsPlaying(true)
+    engine.play().catch(() => setIsPlaying(false)) // audio refused to start
+  }
+  function stop() {
+    engine.stop()
+    setIsPlaying(false)
+  }
+
+  useKeyboard({
+    togglePlay: () => (isPlaying ? stop() : play()),
+    undo: () => dispatch({ type: 'undo' }),
+    redo: () => dispatch({ type: 'redo' }),
+    clearSelected: () => selected !== null && dispatch({ type: 'clearStep', index: selected }),
+    muteSelected: () => step && dispatch({ type: 'setStep', index: selected!, patch: { muted: !step.muted } }),
+    selectPrev: () => song.break && selectStep(((selected ?? 0) - 1 + pattern.steps.length) % pattern.steps.length),
+    selectNext: () => song.break && selectStep(selected === null ? 0 : (selected + 1) % pattern.steps.length),
+  })
 
   return (
     <div
       className="app"
+      style={{ ['--zoom' as string]: zoom }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
@@ -84,7 +140,10 @@ function App() {
           <Cartridge
             breakName={song.break?.name ?? null}
             onLoadFile={(f) => void loadFile(f)}
-            onEject={() => dispatch({ type: 'ejectBreak' })}
+            onEject={() => {
+              setSelectedStep(null)
+              dispatch({ type: 'ejectBreak' })
+            }}
           />
           <div className="window plate">
             <div className="strip">BREAK · WAVEFORM</div>
@@ -100,8 +159,8 @@ function App() {
                   info={song.break}
                   slices={song.slices}
                   chop={song.chop}
-                  selectedSlice={selectedSlice}
-                  playheadSec={null}
+                  selectedSlice={step ? step.slice : pickedSlice}
+                  playheadSec={playingSlice != null ? (song.slices[playingSlice]?.start ?? null) : null}
                   onPickSlice={pickSlice}
                   onMoveMarker={(boundary, time) => dispatch({ type: 'moveMarker', boundary, time })}
                   onChop={chop}
@@ -114,19 +173,32 @@ function App() {
           </div>
           <SlicePanel
             step={step}
-            stepIndex={step ? selectedStep : null}
+            stepIndex={selected}
             slice={stepSlice}
             sliceIndex={stepSlice ? step!.slice : null}
-            onPatch={(patch) => selectedStep !== null && dispatch({ type: 'setStep', index: selectedStep, patch })}
-            onHear={() => step && stepSlice && void engine.audition(step, stepSlice)}
+            onPatch={(patch) => selected !== null && dispatch({ type: 'setStep', index: selected, patch })}
+            onHear={() => step && stepSlice && void engine.audition({ ...step, muted: false }, stepSlice)}
             onReset={() => {
-              if (selectedStep === null) return
+              if (selected === null) return
               const { pitch, volume, length, reverse } = emptyStep()
-              dispatch({ type: 'setStep', index: selectedStep, patch: { pitch, volume, length, reverse } })
+              dispatch({ type: 'setStep', index: selected, patch: { pitch, volume, length, reverse } })
             }}
           />
         </section>
-        <TransportBar engine={engine} tempo={song.tempo} onTempoChange={(bpm) => dispatch({ type: 'setTempo', bpm })} />
+        <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} dispatch={dispatch} />
+        <StepSection
+          pattern={pattern}
+          slices={song.slices}
+          selected={selected}
+          playing={playingStep}
+          viewBar={shownBar}
+          hasBreak={song.break !== null}
+          isPlaying={isPlaying}
+          onSelect={selectStep}
+          onViewBar={setViewBar}
+          onPlay={play}
+          onStop={stop}
+        />
       </Chassis>
     </div>
   )
