@@ -161,3 +161,7 @@ canvas.wave{cursor:crosshair;touch-action:none}
 .mini{width:18px;height:16px;display:inline-grid;place-items:center;font-size:8px;color:var(--label);background:linear-gradient(#4a4452,#2c2732 70%,#1d1a22);box-shadow:inset 1px 1px 0 #5e5868,inset -1px -1px 0 #141118,0 2px 0 #0b090d}
 .mini:disabled{opacity:.35;cursor:default}
 .mini:active:not(:disabled){transform:translateY(1px);box-shadow:inset 1px 1px 0 #141118}
+.help{font:500 11px 'IBM Plex Mono',monospace;color:var(--dim);letter-spacing:.02em;margin-top:-4px}
+.ftrack{cursor:ns-resize;outline:none}
+.ftrack:focus-visible{box-shadow:0 0 0 2px var(--silk)}
+.ftrack[aria-disabled="true"]{cursor:default;opacity:.45}

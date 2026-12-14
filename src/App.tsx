@@ -10,6 +10,8 @@ import { Chassis } from './ui/panel/Chassis'
 import { EmptyWindow } from './ui/panel/EmptyWindow'
 import { Header } from './ui/panel/Header'
 import { WaveWindow } from './ui/panel/Waveform'
+import { PictoDefs } from './ui/panel/Picto'
+import { SlicePanel } from './ui/panel/SlicePanel'
 import { TransportBar } from './ui/TransportBar'
 
 const breakKey = (b: BreakInfo) => `${b.name}|${b.durationSec}`
@@ -21,6 +23,7 @@ function App() {
   const [buffers, setBuffers] = useState<ReadonlyMap<string, AudioBuffer>>(() => new Map())
   const [error, setError] = useState<string | null>(null)
   const [selectedSlice, setSelectedSlice] = useState<number | null>(null)
+  const [selectedStep, setSelectedStep] = useState<number | null>(null)
 
   const buffer = song.break ? (buffers.get(breakKey(song.break)) ?? null) : null
 
@@ -37,6 +40,7 @@ function App() {
       setBuffers((m) => new Map(m).set(breakKey(info), decoded))
       setError(null)
       setSelectedSlice(null)
+      setSelectedStep(null)
       dispatch({ type: 'loadBreak', info, slices })
     } catch (e) {
       setError(e instanceof BreakLoadError ? e.message : 'Something went wrong loading that file. Try another one.')
@@ -59,6 +63,10 @@ function App() {
     if (slice) void engine.audition({ ...emptyStep(), slice: i }, slice)
   }
 
+  const pattern = song.patterns[song.current]
+  const step = selectedStep !== null && selectedStep < pattern.steps.length ? pattern.steps[selectedStep] : null
+  const stepSlice = step && step.slice !== null ? (song.slices[step.slice] ?? null) : null
+
   return (
     <div
       className="app"
@@ -69,6 +77,7 @@ function App() {
         if (f) void loadFile(f)
       }}
     >
+      <PictoDefs />
       <Chassis>
         <Header projectName={song.name} />
         <section className="rowA">
@@ -103,7 +112,19 @@ function App() {
               <EmptyWindow error={error} onLoadFile={(f) => void loadFile(f)} />
             )}
           </div>
-          <div className="slice plate" />
+          <SlicePanel
+            step={step}
+            stepIndex={step ? selectedStep : null}
+            slice={stepSlice}
+            sliceIndex={stepSlice ? step!.slice : null}
+            onPatch={(patch) => selectedStep !== null && dispatch({ type: 'setStep', index: selectedStep, patch })}
+            onHear={() => step && stepSlice && void engine.audition(step, stepSlice)}
+            onReset={() => {
+              if (selectedStep === null) return
+              const { pitch, volume, length, reverse } = emptyStep()
+              dispatch({ type: 'setStep', index: selectedStep, patch: { pitch, volume, length, reverse } })
+            }}
+          />
         </section>
         <TransportBar engine={engine} tempo={song.tempo} onTempoChange={(bpm) => dispatch({ type: 'setTempo', bpm })} />
       </Chassis>
