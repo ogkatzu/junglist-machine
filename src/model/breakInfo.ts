@@ -19,6 +19,7 @@ export interface BreakInfo {
 type Span = { start: number; end: number }
 
 const MAX_SLICES = 32
+const LEAD_IN_SEC = 0.12
 const BAR_CHOICES = [1, 2, 4, 8] as const
 
 /** Tempo the break was played at, given its length in bars (4 beats per bar). */
@@ -58,7 +59,8 @@ function spansFromStarts(starts: number[], durationSec: number): Span[] {
 export function slicesFromOnsets(onsets: number[], durationSec: number): Span[] {
   const sorted = [...new Set(onsets)].filter((t) => t >= 0 && t < durationSec).sort((a, b) => a - b)
   if (sorted.length < 4) return chopEqual(durationSec, 16)
-  let starts = [0, ...sorted.slice(1)]
+  // a hit right at the start becomes slice 1; a hit after a lead-in gets its own slice
+  let starts = sorted[0] < LEAD_IN_SEC ? [0, ...sorted.slice(1)] : [0, ...sorted]
   if (starts.length > MAX_SLICES) {
     // keep the hits with the widest gap before them: those are the clearest separate hits
     const ranked = starts

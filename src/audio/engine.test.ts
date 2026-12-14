@@ -180,6 +180,35 @@ describe('break sequencer', () => {
     expect(fake.sources).toHaveLength(0)
   })
 
+  test('a hit whose LENGTH has already ended is not stretched by the next hit', async () => {
+    const engine = await playingSequencer()
+    engine.setSong(applySongAction(amenSong(), { type: 'setStep', index: 0, patch: { length: 0.1 } }))
+    const tick = scheduledClick()
+    tick(1)
+    tick(1.5)
+    expect(fake.sources[0].stop).not.toHaveBeenCalled()
+  })
+
+  test('quick Play, Stop, Play while audio unlocks leaves exactly one schedule', async () => {
+    const engine = createToneEngine()
+    engine.setBreak(fakeBuffer())
+    engine.setSong(amenSong())
+    const first = engine.play()
+    engine.stop()
+    const second = engine.play()
+    await Promise.all([first, second])
+    expect(fake.transport.active.size).toBe(1)
+  })
+
+  test('after audio is refused once, the next Play still plays', async () => {
+    const engine = createToneEngine()
+    fake.start.mockImplementationOnce(() => Promise.reject(new Error('not allowed')))
+    await expect(engine.play()).rejects.toThrow()
+    expect(engine.isPlaying()).toBe(false)
+    await engine.play()
+    expect(fake.transport.start).toHaveBeenCalledTimes(1)
+  })
+
   test('stop tells listeners there is no current step', async () => {
     const engine = await playingSequencer()
     const seen: Array<number | null> = []

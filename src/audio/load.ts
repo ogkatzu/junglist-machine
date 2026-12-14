@@ -5,14 +5,21 @@ import { classifySlice } from './analysis/classify'
 export class BreakLoadError extends Error {}
 
 const MAX_BYTES = 50 * 1024 * 1024
+/** breaks are seconds long; a whole song would be sped up to a squeal and eat memory */
+const MAX_SECONDS = 30
+const MIN_SECONDS = 0.05
 
 export async function decodeBreakFile(file: File, decode: (buf: ArrayBuffer) => Promise<AudioBuffer>): Promise<AudioBuffer> {
   if (file.size > MAX_BYTES) throw new BreakLoadError('That file is too big. Try a break under 50 MB.')
+  let audio: AudioBuffer
   try {
-    return await decode(await file.arrayBuffer())
+    audio = await decode(await file.arrayBuffer())
   } catch {
     throw new BreakLoadError("That file isn't audio we can read. Try a WAV, AIFF or MP3.")
   }
+  if (audio.duration > MAX_SECONDS) throw new BreakLoadError("That's longer than a break. Try a file under 30 seconds.")
+  if (audio.duration < MIN_SECONDS) throw new BreakLoadError('That file is too short to be a break.')
+  return audio
 }
 
 /** All channels averaged into one. */

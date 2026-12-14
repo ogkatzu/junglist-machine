@@ -49,6 +49,10 @@ export function createToneEngine(): AudioEngine {
   let backward: Tone.ToneAudioBuffer | null = null
   let counter = 0
   let voice: Tone.ToneBufferSource | null = null
+  /** when the current voice's own LENGTH ends (audio-clock seconds) */
+  let voiceEnd = 0
+  /** bumped by every play and stop, so a play that was overtaken while unlocking gives up */
+  let generation = 0
   const listeners = new Set<(index: number | null) => void>()
   const emit = (index: number | null) => listeners.forEach((cb) => cb(index))
 
@@ -67,11 +71,18 @@ export function createToneEngine(): AudioEngine {
     }).toDestination()
     // Tone's duration is real time; the hit's is break time, so divide by the playback speed
     src.start(time, hit.offset, hit.duration / hit.rate, hit.gain)
+    voiceEnd = time + hit.duration / hit.rate
     return src
   }
 
+  /** Cuts the sounding voice at time; a voice whose own end comes first is left to end itself. */
   function choke(time: number) {
     if (!voice) return
+    // Tone's stop() cancels the earlier scheduled stop, so only call it to cut the voice shorter
+    if (voiceEnd <= time) {
+      voice = null
+      return
+    }
     try {
       voice.stop(time)
     } catch {
@@ -131,8 +142,15 @@ export function createToneEngine(): AudioEngine {
     async play() {
       if (playing) return
       playing = true
-      await Tone.start()
-      if (!playing) return // stopped while audio was unlocking
+      const mine = ++generation
+      try {
+        await Tone.start()
+      } catch (e) {
+        if (mine === generation) playing = false // audio refused: let the next Play try again
+        throw e
+      }
+      if (mine !== generation || !playing) return // stopped (or replayed) while audio was unlocking
+      clearSchedule()
       transport.position = 0
       if (forward) scheduleGroove()
       else scheduleClick()
@@ -140,6 +158,7 @@ export function createToneEngine(): AudioEngine {
     },
     stop() {
       playing = false
+      generation++
       transport.stop()
       transport.position = 0
       const wasGroove = mode === 'groove'

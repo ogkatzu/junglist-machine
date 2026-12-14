@@ -42,6 +42,11 @@ describe('slicesFromOnsets', () => {
     expect(s[4].end).toBe(4)
   })
 
+  test('a lead-in before the first hit keeps that hit as its own slice', () => {
+    const s = slicesFromOnsets([0.25, 0.9, 1.7, 2.6], 4)
+    expect(s.map((x) => x.start)).toEqual([0, 0.25, 0.9, 1.7, 2.6])
+  })
+
   test('caps at 32 slices', () => {
     const onsets = Array.from({ length: 40 }, (_, i) => i * 0.1)
     expect(slicesFromOnsets(onsets, 4)).toHaveLength(32)

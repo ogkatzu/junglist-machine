@@ -6,6 +6,7 @@ import { Key } from './Key'
 import { markerNear, sliceAt, timeToX, xToTime } from './waveGeometry'
 
 const NUM_ROW = 18
+const DRAG_SLOP_PX = 3
 const COLORS = { bg: '#000', trace: '#ffffff', mark: '#8a7fa0', num: '#b8a9c9', sel: 'rgba(31,47,200,.55)', led: '#FF4A2E' }
 
 interface WaveformProps {
@@ -22,6 +23,7 @@ export function Waveform({ buffer, slices, selectedSlice, playheadSec, onPickSli
   const canvas = useRef<HTMLCanvasElement>(null)
   const samples = useMemo(() => mono(buffer), [buffer])
   const [drag, setDrag] = useState<{ boundary: number; time: number } | null>(null)
+  const press = useRef<{ x: number; boundary: number } | null>(null)
   const duration = buffer.duration
   const shown = drag ? moveMarker(slices, drag.boundary, drag.time) : slices
 
@@ -101,22 +103,30 @@ export function Waveform({ buffer, slices, selectedSlice, playheadSec, onPickSli
       aria-label={`Break waveform, ${slices.length} slices`}
       onPointerDown={(e) => {
         const { x, w } = posOf(e)
-        const boundary = markerNear(x, slices, duration, w)
-        if (boundary !== -1) {
-          e.currentTarget.setPointerCapture?.(e.pointerId)
-          setDrag({ boundary, time: xToTime(x, duration, w) })
-        } else {
-          const i = sliceAt(xToTime(x, duration, w), slices)
-          if (i !== -1) onPickSlice(i)
-        }
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+        press.current = { x, boundary: markerNear(x, slices, duration, w) }
       }}
       onPointerMove={(e) => {
-        if (!drag) return
+        const p = press.current
+        if (!p || p.boundary === -1) return
         const { x, w } = posOf(e)
-        setDrag({ ...drag, time: xToTime(x, duration, w) })
+        // a marker only moves once the pointer really travels; a click near it picks the slice
+        if (!drag && Math.abs(x - p.x) <= DRAG_SLOP_PX) return
+        setDrag({ boundary: p.boundary, time: xToTime(x, duration, w) })
       }}
-      onPointerUp={() => {
-        if (drag) onMoveMarker(drag.boundary, drag.time)
+      onPointerUp={(e) => {
+        const p = press.current
+        press.current = null
+        if (drag) {
+          onMoveMarker(drag.boundary, drag.time)
+        } else if (p) {
+          const i = sliceAt(xToTime(p.x, duration, posOf(e).w), slices)
+          if (i !== -1) onPickSlice(i)
+        }
+        setDrag(null)
+      }}
+      onPointerCancel={() => {
+        press.current = null
         setDrag(null)
       }}
     />

@@ -55,9 +55,16 @@ export function applySongAction(s: Song, a: SongAction): Song {
       const remapped = old > 0 ? mapPatterns(s, (p) => remapPattern(p, old, a.slices.length)) : s
       return { ...remapped, chop: a.chop, slices: a.slices }
     }
-    case 'setBreakBars':
+    case 'setBreakBars': {
       if (!s.break || s.break.bars === a.bars) return s
-      return { ...s, break: { ...s.break, bars: a.bars, originalTempo: originalTempo(s.break.durationSec, a.bars) } }
+      const next = { ...s, break: { ...s.break, bars: a.bars, originalTempo: originalTempo(s.break.durationSec, a.bars) } }
+      // the break-in-order groove was laid out for the old guess: refit it, unless it has been edited
+      const starts = s.slices.map((x) => x.start)
+      const A = s.patterns.A
+      const untouched = JSON.stringify(A) === JSON.stringify(originalOrderPattern(A.bars, starts, s.break.durationSec, s.break.bars))
+      if (!untouched) return next
+      return { ...next, patterns: { ...s.patterns, A: originalOrderPattern(A.bars, starts, s.break.durationSec, a.bars) } }
+    }
     case 'moveMarker':
       return { ...s, slices: moveMarker(s.slices, a.boundary, a.time) }
     case 'setStep':

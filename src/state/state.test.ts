@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react'
 import { chopEqual, type Slice } from '../model/breakInfo'
 import { createSong } from '../model/song'
+import { originalOrderPattern } from '../model/pattern'
 import { initHistory, push, redo, undo } from './history'
 import { songReducer } from './songReducer'
 import { useSong } from './useSong'
@@ -83,6 +84,18 @@ describe('songReducer', () => {
     const s = songReducer(loaded(), { type: 'setBreakBars', bars: 2 }).present
     expect(s.break?.bars).toBe(2)
     expect(s.break?.originalTempo).toBe(68.3)
+  })
+
+  test('correcting the bar length refits the untouched break-in-order groove', () => {
+    const wrong = songReducer(initHistory(createSong()), { ...amen(), info: { ...amen().info, bars: 2, originalTempo: 68.3 } })
+    const s = songReducer(wrong, { type: 'setBreakBars', bars: 4 }).present
+    expect(s.patterns.A).toEqual(originalOrderPattern(2, s.slices.map((x) => x.start), 7.03, 4))
+  })
+
+  test('correcting the bar length leaves an edited groove alone', () => {
+    const edited = songReducer(loaded(), { type: 'setStep', index: 1, patch: { slice: 3 } })
+    const s = songReducer(edited, { type: 'setBreakBars', bars: 2 }).present
+    expect(s.patterns.A).toBe(edited.present.patterns.A)
   })
 
   test('moving a marker changes the two slices next to it', () => {

@@ -22,8 +22,20 @@ test('a file that does not decode is refused in plain words', async () => {
 })
 
 test('a good file decodes to its audio', async () => {
-  const buf = fakeAudioBuffer(new Float32Array(10))
+  const buf = fakeAudioBuffer(new Float32Array(44100))
   await expect(decodeBreakFile(fileOfSize(1000), () => Promise.resolve(buf))).resolves.toBe(buf)
+})
+
+test('a whole song is refused in plain words', async () => {
+  const long = { duration: 95 } as AudioBuffer
+  await expect(decodeBreakFile(fileOfSize(1000), () => Promise.resolve(long))).rejects.toThrow(
+    "That's longer than a break. Try a file under 30 seconds.",
+  )
+})
+
+test('a nearly empty file is refused in plain words', async () => {
+  const tiny = { duration: 0.0004 } as AudioBuffer
+  await expect(decodeBreakFile(fileOfSize(1000), () => Promise.resolve(tiny))).rejects.toThrow('That file is too short to be a break.')
 })
 
 test('a 7.03 s break is read as 4 bars at 136.6 BPM in 16 slices', async () => {

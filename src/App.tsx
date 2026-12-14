@@ -39,6 +39,8 @@ function App() {
   const [pickedSlice, setPickedSlice] = useState<number | null>(null)
   const [selectedStep, setSelectedStep] = useState<number | null>(null)
   const [viewBar, setViewBar] = useState(0)
+  // while playing, the steps follow the playhead until you pick a bar or a step yourself
+  const [follow, setFollow] = useState(true)
   const [isPlaying, setIsPlaying] = useState(false)
   const [playingStep, setPlayingStep] = useState<number | null>(null)
   const zoom = usePanelZoom()
@@ -49,7 +51,10 @@ function App() {
   const selected = selectedStep !== null && selectedStep < pattern.steps.length ? selectedStep : null
   const step = selected !== null ? pattern.steps[selected] : null
   const stepSlice = step && step.slice !== null ? (song.slices[step.slice] ?? null) : null
-  const shownBar = playingStep !== null ? Math.floor(playingStep / STEPS_PER_BAR) : Math.min(viewBar, pattern.bars - 1)
+  const shownBar = Math.min(
+    follow && playingStep !== null ? Math.floor(playingStep / STEPS_PER_BAR) : viewBar,
+    pattern.bars - 1,
+  )
   const playingSlice = playingStep !== null ? pattern.steps[playingStep]?.slice : null
 
   useEffect(() => engine.setTempo(song.tempo), [engine, song.tempo])
@@ -94,7 +99,13 @@ function App() {
     }
   }
 
+  function showBar(b: number) {
+    setFollow(false)
+    setViewBar(b)
+  }
+
   function selectStep(i: number) {
+    setFollow(false)
     setSelectedStep(i)
     setViewBar(Math.floor(i / STEPS_PER_BAR))
     const st = pattern.steps[i]
@@ -104,6 +115,7 @@ function App() {
 
   function play() {
     if (isPlaying) return
+    setFollow(true)
     setIsPlaying(true)
     engine.play().catch(() => setIsPlaying(false)) // audio refused to start
   }
@@ -195,7 +207,7 @@ function App() {
           hasBreak={song.break !== null}
           isPlaying={isPlaying}
           onSelect={selectStep}
-          onViewBar={setViewBar}
+          onViewBar={showBar}
           onPlay={play}
           onStop={stop}
         />

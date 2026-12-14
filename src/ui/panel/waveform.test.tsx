@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { chopEqual } from '../../model/breakInfo'
@@ -28,7 +28,7 @@ describe('WaveWindow', () => {
   const slices = chopEqual(7.03, 16).map((s) => ({ ...s, kind: 's' as const }))
   const setup = (bars = 4) => {
     const props = {
-      buffer: fakeAudioBuffer(new Float32Array(1000)),
+      buffer: fakeAudioBuffer(new Float32Array(Math.round(7.03 * 44100))),
       info: { name: 'AMEN', durationSec: 7.03, bars, originalTempo: 136.6 },
       slices,
       chop: 16 as const,
@@ -65,6 +65,32 @@ describe('WaveWindow', () => {
     const p = setup(4)
     await userEvent.click(screen.getByRole('button', { name: 'Break is longer' }))
     expect(p.onSetBreakBars).toHaveBeenCalledWith(8)
+  })
+
+  const rect = { left: 0, top: 0, width: 1600, height: 200, right: 1600, bottom: 200, x: 0, y: 0, toJSON() {} }
+
+  test('a click right next to a marker picks the slice and does not move the marker', () => {
+    const p = setup()
+    const canvas = screen.getByRole('img', { name: 'Break waveform, 16 slices' })
+    canvas.getBoundingClientRect = () => rect
+    // marker 1 sits at x = 100 (1600 px / 16)
+    fireEvent.pointerDown(canvas, { clientX: 103, clientY: 50, pointerId: 1 })
+    fireEvent.pointerUp(canvas, { clientX: 103, clientY: 50, pointerId: 1 })
+    expect(p.onMoveMarker).not.toHaveBeenCalled()
+    expect(p.onPickSlice).toHaveBeenCalledWith(1)
+  })
+
+  test('dragging a marker moves it once, on release', () => {
+    const p = setup()
+    const canvas = screen.getByRole('img', { name: 'Break waveform, 16 slices' })
+    canvas.getBoundingClientRect = () => rect
+    fireEvent.pointerDown(canvas, { clientX: 101, clientY: 50, pointerId: 1 })
+    fireEvent.pointerMove(canvas, { clientX: 140, clientY: 50, pointerId: 1 })
+    fireEvent.pointerUp(canvas, { clientX: 140, clientY: 50, pointerId: 1 })
+    expect(p.onMoveMarker).toHaveBeenCalledTimes(1)
+    expect(p.onMoveMarker.mock.calls[0][0]).toBe(1)
+    expect(p.onMoveMarker.mock.calls[0][1]).toBeCloseTo((140 / 1600) * 7.03)
+    expect(p.onPickSlice).not.toHaveBeenCalled()
   })
 
   test('cannot go past 8 bars', () => {

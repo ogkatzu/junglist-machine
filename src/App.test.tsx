@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import App from './App'
 
-const fake = vi.hoisted(() => ({ decode: vi.fn(), play: vi.fn(async () => {}), stop: vi.fn() }))
+const fake = vi.hoisted(() => ({ decode: vi.fn(), play: vi.fn(async () => {}), stop: vi.fn(), onStep: null as null | ((i: number | null) => void) }))
 
 vi.mock('./audio/engine', () => ({
   createToneEngine: () => ({
@@ -14,7 +14,10 @@ vi.mock('./audio/engine', () => ({
     setBreak: vi.fn(),
     setSong: vi.fn(),
     audition: vi.fn(async () => {}),
-    onStep: vi.fn(() => () => {}),
+    onStep: (cb: (i: number | null) => void) => {
+      fake.onStep = cb
+      return () => {}
+    },
     decode: fake.decode,
   }),
 }))
@@ -70,6 +73,7 @@ test('after loading a break, picking a step then a slice puts that slice on the 
   const canvas = screen.getByRole('img', { name: 'Break waveform, 16 slices' })
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1600, height: 200, right: 1600, bottom: 200, x: 0, y: 0, toJSON() {} })
   fireEvent.pointerDown(canvas, { clientX: 550, clientY: 100 })
+  fireEvent.pointerUp(canvas, { clientX: 550, clientY: 100 })
   expect(screen.getByRole('button', { name: /^Step 2: slice 06/ })).toBeInTheDocument()
 })
 
@@ -85,4 +89,17 @@ test('a failed load shows the error and keeps the break that was loaded', async 
   await user.upload(input, new File(['x'], 'notes.txt', { type: 'audio/wav' }))
   expect(await screen.findByRole('alert')).toHaveTextContent("That file isn't audio we can read")
   expect(label()).toBe('AMEN')
+})
+
+test('while playing, a bar you pick stays in view', async () => {
+  const user = userEvent.setup()
+  fake.decode.mockResolvedValueOnce(fakeAudioBuffer(new Float32Array(Math.round(7.03 * 44100))))
+  render(<App />)
+  await user.upload(screen.getByLabelText('Choose a break file'), new File(['x'], 'amen.wav', { type: 'audio/wav' }))
+  await screen.findByRole('button', { name: /^Step 2: empty/ })
+  await user.click(screen.getByRole('button', { name: 'Play' }))
+  act(() => fake.onStep?.(3))
+  await user.click(screen.getByRole('button', { name: 'Bar 2' }))
+  act(() => fake.onStep?.(4))
+  expect(screen.getByRole('button', { name: 'Bar 2' })).toHaveAttribute('aria-pressed', 'true')
 })
