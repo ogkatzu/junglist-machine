@@ -21,6 +21,8 @@ export interface AudioEngine {
   audition(step: Step, slice: Slice): Promise<void>
   /** Called with the index of each step as it sounds, and null on stop. Returns unsubscribe. */
   onStep(cb: (index: number | null) => void): () => void
+  /** Decodes an audio file's bytes with the app's audio context. */
+  decode(bytes: ArrayBuffer): Promise<AudioBuffer>
 }
 
 /** A copy of the break played backwards. Built by hand: Tone's own reverse flips the audio in place. */
@@ -69,8 +71,9 @@ export function createToneEngine(): AudioEngine {
   }
 
   function choke(time: number) {
+    if (!voice) return
     try {
-      voice?.stop(time)
+      voice.stop(time)
     } catch {
       // already finished
     }
@@ -139,9 +142,10 @@ export function createToneEngine(): AudioEngine {
       playing = false
       transport.stop()
       transport.position = 0
+      const wasGroove = mode === 'groove'
       clearSchedule()
-      choke(Tone.now())
-      Tone.getDraw().cancel(0)
+      if (voice) choke(Tone.now())
+      if (wasGroove) Tone.getDraw().cancel(0)
       emit(null)
     },
     setTempo(bpm) {
@@ -149,7 +153,7 @@ export function createToneEngine(): AudioEngine {
     },
     isPlaying: () => playing,
     setBreak(buffer) {
-      choke(Tone.now())
+      if (voice) choke(Tone.now())
       forward = buffer ? new Tone.ToneAudioBuffer(buffer) : null
       backward = buffer ? reversedCopy(buffer) : null
       if (playing && forward && mode === 'click') {
@@ -169,6 +173,9 @@ export function createToneEngine(): AudioEngine {
       const at = Tone.now()
       choke(at)
       voice = sound(hit, at)
+    },
+    decode(bytes) {
+      return Tone.getContext().decodeAudioData(bytes)
     },
     onStep(cb) {
       listeners.add(cb)

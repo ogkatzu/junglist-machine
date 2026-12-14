@@ -15,6 +15,7 @@ function fakeEngine(): AudioEngine {
     setSong: vi.fn(),
     audition: vi.fn(async () => {}),
     onStep: vi.fn(() => () => {}),
+    decode: vi.fn(),
   }
 }
 

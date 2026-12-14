@@ -148,3 +148,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .key:disabled:active .cap{transform:none}
 .key:focus-visible{outline:2px solid var(--silk);outline-offset:2px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1.wm{margin:0;font-weight:400;text-transform:uppercase}
+.cartridge.empty .art img{opacity:.55;filter:grayscale(.4)}
+.bezel.empty{grid-template-rows:1fr}
+.emptyscreen{position:relative;display:grid;place-items:center;overflow:hidden}
+.emptyscreen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;opacity:.85}
+.invite{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 26px;background:rgba(0,0,0,.72);box-shadow:inset 0 0 0 1px #3a2140;max-width:520px;text-align:center}
+.invite p{font-size:12px;letter-spacing:.08em;line-height:1.6}
+.loaderr{font:500 13px 'IBM Plex Mono',monospace;color:var(--led-on);letter-spacing:.02em}

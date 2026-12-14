@@ -1,0 +1,47 @@
+import { useRef } from 'react'
+import { AUDIO_ACCEPT } from './Cartridge'
+import { Key } from './Key'
+
+/** The display window before a break is loaded: an invitation to drop one in. */
+export function EmptyWindow({ error, onLoadFile }: { error: string | null; onLoadFile(f: File): void }) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <div
+      className="bezel empty"
+      data-testid="drop-target"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        const f = e.dataTransfer?.files?.[0]
+        if (f) onLoadFile(f)
+      }}
+    >
+      <div className="screen emptyscreen">
+        <img src="/img/empty-break.png" alt="" />
+        <div className="invite">
+          <p>Drop a drum break here to start, or pick a file from your computer.</p>
+          <Key label="CHOOSE A FILE" variant="go" onPress={() => input.current?.click()} />
+          {error && (
+            <p role="alert" className="loaderr">
+              {error}
+            </p>
+          )}
+        </div>
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept={AUDIO_ACCEPT}
+        aria-label="Pick a break file"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) onLoadFile(f)
+          e.target.value = ''
+        }}
+      />
+    </div>
+  )
+}
