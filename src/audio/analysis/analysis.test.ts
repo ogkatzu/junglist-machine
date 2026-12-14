@@ -1,7 +1,7 @@
 import { classifySlice } from './classify'
 import { detectOnsets } from './onsets'
 import { peaks } from './peaks'
-import { SR, bandNoise, noiseBurst, placeAt, silence, sineBurst } from './testSignals'
+import { SR, bandNoise, noiseBurst, placeAt, silence, sineBurst, snareHit } from './testSignals'
 
 describe('detectOnsets', () => {
   test('finds four hits within 25 ms of where they are', () => {
@@ -33,6 +33,10 @@ describe('classifySlice', () => {
 
   test('mid-range noise is a snare', () => {
     expect(classifySlice(bandNoise(0.15, 0.8), SR, 0.9)).toBe('s')
+  })
+
+  test('a snare with a body tone under its noise is a snare, not a hat', () => {
+    expect(classifySlice(snareHit(0.15, 0.9), SR, 0.9)).toBe('s')
   })
 
   test('a quiet hit is a ghost note', () => {

@@ -70,3 +70,13 @@ export function placeAt(totalSec: number, items: Array<[number, Float32Array]>, 
   }
   return out
 }
+
+/** A snare-like hit: noise over a 190 Hz body, decaying together (like a real snare). */
+export function snareHit(sec: number, amp: number, sr = SR): Float32Array {
+  const noise = noiseBurst(sec, 1, { decay: false, seed: 5 }, sr)
+  const out = new Float32Array(noise.length)
+  for (let i = 0; i < out.length; i++) {
+    out[i] = amp * Math.exp(-i / (sr * 0.04)) * (0.6 * noise[i] + 0.4 * Math.sin((2 * Math.PI * 190 * i) / sr))
+  }
+  return out
+}

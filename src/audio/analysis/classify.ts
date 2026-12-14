@@ -1,22 +1,34 @@
 import type { SliceKind } from '../../model/breakInfo'
 
+/** Share of the signal's energy below cutoffHz (two cascaded one-pole low-passes, 12 dB/octave). */
+function energyBelow(x: Float32Array, sampleRate: number, cutoffHz: number): number {
+  const a = 1 - Math.exp((-2 * Math.PI * cutoffHz) / sampleRate)
+  let y1 = 0
+  let y2 = 0
+  let low = 0
+  let all = 0
+  for (const v of x) {
+    y1 += a * (v - y1)
+    y2 += a * (y1 - y2)
+    low += y2 * y2
+    all += v * v
+  }
+  return all > 0 ? low / all : 0
+}
+
 /**
- * Best guess at what drum a slice is, from its start: loudness against the loudest
- * point of the break, brightness (zero crossings per second) and how long it rings.
+ * Best guess at what drum a slice is, from its first 80 ms: how loud it is against the
+ * loudest point of the break (ghost notes), and where its energy sits. Kicks live below
+ * ~300 Hz, hats and crashes mostly above ~4 kHz, snares have a body plus noise in between.
  */
 export function classifySlice(samples: Float32Array, sampleRate: number, peakOfBreak: number): SliceKind {
   const head = samples.subarray(0, Math.min(samples.length, Math.round(0.08 * sampleRate)))
   if (head.length < 2) return 'g'
   let peak = 0
-  let crossings = 0
-  for (let i = 0; i < head.length; i++) {
-    peak = Math.max(peak, Math.abs(head[i]))
-    if (i > 0 && (head[i - 1] < 0) !== (head[i] < 0)) crossings++
-  }
-  if (peak < 0.25 * peakOfBreak) return 'g'
-  const zcr = crossings / (head.length / sampleRate)
-  if (zcr < 1500) return 'k'
-  if (zcr > 6000) return ringsLongerThan(samples, sampleRate, 0.4) ? 'c' : 'h'
+  for (const v of head) peak = Math.max(peak, Math.abs(v))
+  if (peak === 0 || peak < 0.25 * peakOfBreak) return 'g'
+  if (energyBelow(head, sampleRate, 300) > 0.6) return 'k'
+  if (energyBelow(head, sampleRate, 4000) < 0.25) return ringsLongerThan(samples, sampleRate, 0.4) ? 'c' : 'h'
   return 's'
 }
 
