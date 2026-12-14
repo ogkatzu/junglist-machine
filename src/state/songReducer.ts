@@ -1,0 +1,90 @@
+import { moveMarker, originalTempo, type BreakInfo, type ChopMode, type Slice } from '../model/breakInfo'
+import {
+  emptyPattern,
+  emptyStep,
+  originalOrderPattern,
+  remapPattern,
+  setPatternBars,
+  updateStep,
+  type Pattern,
+  type PatternBars,
+  type PatternId,
+  type Step,
+} from '../model/pattern'
+import { clampTempo, type Song } from '../model/song'
+import { push, redo, undo, type History } from './history'
+
+export type SongAction =
+  | { type: 'loadBreak'; info: BreakInfo; slices: Slice[] }
+  | { type: 'ejectBreak' }
+  | { type: 'setChop'; chop: ChopMode; slices: Slice[] }
+  | { type: 'setBreakBars'; bars: number }
+  | { type: 'moveMarker'; boundary: number; time: number }
+  | { type: 'setStep'; index: number; patch: Partial<Step> }
+  | { type: 'clearStep'; index: number }
+  | { type: 'setPattern'; id: PatternId }
+  | { type: 'setBars'; bars: PatternBars }
+  | { type: 'vary'; seed: number }
+  | { type: 'setTempo'; bpm: number }
+  | { type: 'setSwing'; swing: number }
+  | { type: 'undo' }
+  | { type: 'redo' }
+
+const withCurrent = (s: Song, f: (p: Pattern) => Pattern): Song => {
+  const next = f(s.patterns[s.current])
+  return next === s.patterns[s.current] ? s : { ...s, patterns: { ...s.patterns, [s.current]: next } }
+}
+
+const mapPatterns = (s: Song, f: (p: Pattern) => Pattern): Song => ({
+  ...s,
+  patterns: { A: f(s.patterns.A), B: f(s.patterns.B), C: f(s.patterns.C) },
+})
+
+/** Applies one edit to the song. Returns the same object when nothing changes. */
+export function applySongAction(s: Song, a: SongAction): Song {
+  switch (a.type) {
+    case 'loadBreak': {
+      const A = originalOrderPattern(2, a.slices.map((x) => x.start), a.info.durationSec, a.info.bars)
+      return { ...s, break: a.info, chop: 16, slices: a.slices, patterns: { A, B: emptyPattern(2), C: emptyPattern(2) }, current: 'A' }
+    }
+    case 'ejectBreak':
+      return s.break === null ? s : { ...s, break: null, slices: [] }
+    case 'setChop': {
+      const old = s.slices.length
+      const remapped = old > 0 ? mapPatterns(s, (p) => remapPattern(p, old, a.slices.length)) : s
+      return { ...remapped, chop: a.chop, slices: a.slices }
+    }
+    case 'setBreakBars':
+      if (!s.break || s.break.bars === a.bars) return s
+      return { ...s, break: { ...s.break, bars: a.bars, originalTempo: originalTempo(s.break.durationSec, a.bars) } }
+    case 'moveMarker':
+      return { ...s, slices: moveMarker(s.slices, a.boundary, a.time) }
+    case 'setStep':
+      return withCurrent(s, (p) => updateStep(p, a.index, a.patch))
+    case 'clearStep':
+      return withCurrent(s, (p) => updateStep(p, a.index, emptyStep()))
+    case 'setPattern':
+      return s.current === a.id ? s : { ...s, current: a.id }
+    case 'setBars':
+      return withCurrent(s, (p) => (p.bars === a.bars ? p : setPatternBars(p, a.bars)))
+    case 'vary':
+      return s // implemented in Task 5
+    case 'setTempo': {
+      const tempo = clampTempo(a.bpm)
+      return tempo === s.tempo ? s : { ...s, tempo }
+    }
+    case 'setSwing': {
+      const swing = Math.round(Math.min(0.3, Math.max(0, Number.isFinite(a.swing) ? a.swing : s.swing)) * 100) / 100
+      return swing === s.swing ? s : { ...s, swing }
+    }
+    case 'undo':
+    case 'redo':
+      return s
+  }
+}
+
+export function songReducer(h: History<Song>, a: SongAction): History<Song> {
+  if (a.type === 'undo') return undo(h)
+  if (a.type === 'redo') return redo(h)
+  return push(h, applySongAction(h.present, a))
+}
