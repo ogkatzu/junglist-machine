@@ -6,7 +6,7 @@ The panel is styled after a 90s hardware drum machine.
 
 ## Status
 
-**v0.2.0: Chop & Groove.** You can load a break, slice it, and program a groove that plays. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
+**v0.3.0: Rolls & Groove Presets.** You can load a break, slice it, start from one of eight groove presets (press it again for a fresh take), and program and roll steps by hand. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
 
 ## Run it
 

@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15 — Rolls & Groove Presets
+
+### Added
+- Rolls: any step can repeat its hit ×2, ×3 or ×4 inside the step, for quick snare buzzes and fills. ROLL key in the SLICE panel; a rolling step shows its ×N on the step key. Each repeat is a little quieter.
+- Groove presets: eight starting grooves built from your break's own kicks, snares, ghosts, hats and crashes — AMEN, 2-STEP, HALF, THINK, CHOP, GHOST, SPARSE, FILL. Picking one writes the current pattern.
+- Steady random: press the lit groove again for a fresh take. Kicks, snares and crashes stay where the groove puts them; which slices play, the ghost notes and an occasional roll change.
+- Every groove and every fresh take is one undo step.
+
+### Changed
+- The SLICE panel's keys sit in two columns to make room for ROLL.
+
 ## [0.2.0] - 2026-12-15 — Chop & Groove
 
 ### Added
@@ -33,6 +44,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Audio engine with play, stop and tempo (Space starts and stops).
 - Metronome click at 170 BPM.
 
-[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ogkatzu/junglist-machine/releases/tag/v0.1.0
