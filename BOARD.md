@@ -7,7 +7,10 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - [ ] Write Phase 2 plan (Timeline, save & export)
 
 ## 🔨 In Progress
-- [ ] Phase 1 Chop & Groove — merged to `main` as v0.2.0 (158 tests). Waiting on: your listen test with a real Amen file
+- [ ] v0.3.0 Rolls & groove presets — design approved (`docs/superpowers/specs/2026-12-15-rolls-groove-presets-design.md`), plan next
+  - [ ] Rolls ×2/×3/×4 per step
+  - [ ] 8 groove presets (AMEN, 2-STEP, HALF, THINK, CHOP, GHOST, SPARSE, FILL)
+  - [ ] Steady random: press the lit preset for a fresh take
 
 ## 📋 Backlog
 **Phase 1 — Chop & Groove**
@@ -63,5 +66,6 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - [x] Phase 0: song data model
 - [x] Phase 0: audio engine + transport (play/stop/tempo, Space key)
 - [x] Phase 0: metronome click at 170 BPM
+- [x] Phase 1 Chop & Groove, v0.2.0 — listen-tested with a real Amen (2026-12-15)
 - [x] Project docs: README, CHANGELOG (2026-12-15)
 - [x] Look & feel: Chop + Groove v3 drum-machine panel, Alien Set palette (approved 2026-12-15, `design/mockups/v3/chop-groove.html`)
