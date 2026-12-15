@@ -92,10 +92,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .wave .num.on{fill:var(--led-on)}
 .wave .sel{fill:var(--strip);fill-opacity:.55}
 .wave .ph{stroke:var(--led-on);stroke-width:2}
-.readline{display:flex;gap:22px;font:500 12px 'IBM Plex Mono',monospace;color:#cfc3db;letter-spacing:.04em;padding:0 4px}
+.readline{display:flex;gap:16px;white-space:nowrap;min-width:0;font:500 12px 'IBM Plex Mono',monospace;color:#cfc3db;letter-spacing:.04em;padding:0 4px}
 .readline b{color:#fff;font-weight:500}
+.readline>span{flex:none}.readline>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .chops{display:flex;align-items:flex-end;gap:12px}
 .chops .lab{margin-right:6px;padding-bottom:12px}
+.chops .drumlab{margin-left:10px}
+.chops .drums{display:grid;grid-template-columns:repeat(3,58px);gap:6px;align-self:center}
+.drums .key{width:100%}.drums .key .cap{min-width:0;height:22px;padding:0 4px;font-size:8px;letter-spacing:.08em}
 .slice{display:flex;flex-direction:column;gap:10px}
 .slicehead{display:flex;align-items:center;gap:12px}
 .slicehead .tagbig{display:flex;align-items:center;gap:10px;font-size:15px;letter-spacing:.12em;text-shadow:1px 1px 0 var(--chassis-lo)}

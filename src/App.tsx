@@ -178,6 +178,7 @@ function App() {
                   onMoveMarker={(boundary, time) => dispatch({ type: 'moveMarker', boundary, time })}
                   onChop={chop}
                   onSetBreakBars={(bars) => dispatch({ type: 'setBreakBars', bars })}
+                  onSetKind={(index, kind) => dispatch({ type: 'setSliceKind', index, kind })}
                 />
               </>
             ) : (

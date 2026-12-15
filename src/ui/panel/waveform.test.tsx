@@ -26,18 +26,19 @@ describe('wave geometry', () => {
 
 describe('WaveWindow', () => {
   const slices = chopEqual(7.03, 16).map((s) => ({ ...s, kind: 's' as const }))
-  const setup = (bars = 4) => {
+  const setup = (bars = 4, selectedSlice: number | null = 2) => {
     const props = {
       buffer: fakeAudioBuffer(new Float32Array(Math.round(7.03 * 44100))),
       info: { name: 'AMEN', durationSec: 7.03, bars, originalTempo: 136.6 },
       slices,
       chop: 16 as const,
-      selectedSlice: 2,
+      selectedSlice,
       playheadSec: null,
       onPickSlice: vi.fn(),
       onMoveMarker: vi.fn(),
       onChop: vi.fn(),
       onSetBreakBars: vi.fn(),
+      onSetKind: vi.fn(),
     }
     render(<WaveWindow {...props} />)
     return props
@@ -47,7 +48,25 @@ describe('WaveWindow', () => {
     setup()
     expect(screen.getByRole('img', { name: 'Break waveform, 16 slices' })).toBeInTheDocument()
     expect(screen.getByText('136.6 BPM')).toBeInTheDocument()
-    expect(screen.getByText('03 / 16')).toBeInTheDocument()
+    expect(screen.getByText('03 / 16 · SNARE')).toBeInTheDocument()
+  })
+
+  test('reads out the drum the picked slice is heard as, and lights its DRUM key', () => {
+    setup()
+    expect(screen.getByText('03 / 16 · SNARE')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Drum: snare' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Drum: kick' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  test('a DRUM key sets the picked slice to that drum', async () => {
+    const p = setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Drum: kick' }))
+    expect(p.onSetKind).toHaveBeenCalledWith(2, 'k')
+  })
+
+  test('the DRUM keys wait for a slice to be picked', () => {
+    setup(4, null)
+    for (const d of ['kick', 'snare', 'hat', 'ghost', 'crash']) expect(screen.getByRole('button', { name: `Drum: ${d}` })).toBeDisabled()
   })
 
   test('HITS chops by hits', async () => {
