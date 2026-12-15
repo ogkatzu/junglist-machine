@@ -117,3 +117,21 @@ test('RESET takes the roll off a step', async () => {
   await user.click(screen.getByRole('button', { name: 'RESET' }))
   expect(firstTags()).toHaveLength(0)
 })
+
+test('picking a groove rewrites the steps, and pressing it again deals a take', async () => {
+  const user = userEvent.setup()
+  fake.decode.mockResolvedValueOnce(fakeAudioBuffer(new Float32Array(Math.round(7.03 * 44100))))
+  render(<App />)
+  expect(screen.getByRole('button', { name: 'Two-step roller' })).toBeDisabled()
+  await user.upload(screen.getByLabelText('Choose a break file'), new File(['x'], 'amen.wav', { type: 'audio/wav' }))
+  await screen.findByRole('button', { name: /^Step 1:/ })
+  const twoStep = screen.getByRole('button', { name: 'Two-step roller' })
+  await user.click(twoStep)
+  expect(twoStep).toHaveAttribute('aria-pressed', 'true')
+  // two-step: step 2 is a rest, step 5 is the snare
+  expect(screen.getByRole('button', { name: /^Step 2: empty/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Step 5: slice/ })).toBeInTheDocument()
+  await user.click(twoStep)
+  expect(twoStep).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: /^Step 5: slice/ })).toBeInTheDocument()
+})

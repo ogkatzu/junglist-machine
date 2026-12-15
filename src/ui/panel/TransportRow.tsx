@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { PatternBars, PatternId } from '../../model/pattern'
 import type { SongAction } from '../../state/songReducer'
 import { Key } from './Key'
@@ -6,7 +7,7 @@ import { Led } from './Led'
 const PATTERNS: PatternId[] = ['A', 'B', 'C']
 const BARS: PatternBars[] = [1, 2, 4]
 
-/** Tempo and swing LEDs, pattern and bar keys, Vary and Undo. */
+/** Tempo and swing LEDs, pattern and bar keys, Vary and Undo, then whatever follows (the grooves). */
 export function TransportRow({
   tempo,
   swing,
@@ -14,6 +15,7 @@ export function TransportRow({
   bars,
   canUndo,
   dispatch,
+  children,
 }: {
   tempo: number
   swing: number
@@ -21,6 +23,7 @@ export function TransportRow({
   bars: PatternBars
   canUndo: boolean
   dispatch(a: SongAction): void
+  children?: ReactNode
 }) {
   const pct = Math.round(swing * 100)
   return (
@@ -67,6 +70,7 @@ export function TransportRow({
           <Key label="UNDO" variant="dark" disabled={!canUndo} onPress={() => dispatch({ type: 'undo' })} />
         </div>
       </div>
+      {children}
     </section>
   )
 }

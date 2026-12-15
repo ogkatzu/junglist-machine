@@ -10,6 +10,7 @@ import { Chassis } from './ui/panel/Chassis'
 import { EmptyWindow } from './ui/panel/EmptyWindow'
 import { Header } from './ui/panel/Header'
 import { PictoDefs } from './ui/panel/Picto'
+import { GroovePanel } from './ui/panel/GroovePanel'
 import { SlicePanel } from './ui/panel/SlicePanel'
 import { StepSection } from './ui/panel/StepSection'
 import { TransportRow } from './ui/panel/TransportRow'
@@ -197,7 +198,9 @@ function App() {
             }}
           />
         </section>
-        <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} dispatch={dispatch} />
+        <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} dispatch={dispatch}>
+          <GroovePanel current={pattern.preset ?? null} disabled={song.break === null} onPick={(id) => dispatch({ type: 'groove', id, seed: Date.now() })} />
+        </TransportRow>
         <StepSection
           pattern={pattern}
           slices={song.slices}
