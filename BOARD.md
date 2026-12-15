@@ -3,12 +3,13 @@
 Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md)
 
 ## 🎯 Next
-- [ ] Phase 1 polish: deferred review minors (tails after Stop, frozen lamp after eject, no-op undo steps, stale slice readout, sticky load error, buffer key collision, mid-bar start, fader pointercancel, waveform redraw cost) + slice keyboard audition + Redo key + `/unslop` pass on the real screen
-- [ ] v0.3 leftovers: guard a NaN roll from a damaged saved song, check SPARSE fresh takes stay sparse, keep hand-set drums when re-chopping
 - [ ] Write Phase 2 plan (Timeline, save & export)
 
 ## 🔨 In Progress
-- (nothing)
+- [ ] v0.3.1 Polish — built on branch `v0.3.1-polish`, waiting on your listen test and the before/after screenshots
+  - [x] Phase 1 review minors (tails after Stop, eject lamp, empty undo steps, slice readout, load error, buffer ids, mid-bar start, fader cancel, waveform redraw)
+  - [x] v0.3 leftovers (NaN roll, SPARSE stays sparse, hand-set drums survive re-chop)
+  - [x] REDO key, keyboard pads, design pass
 
 ## 📋 Backlog
 **Phase 1 — Chop & Groove**
