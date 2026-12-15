@@ -33,7 +33,7 @@ function usePanelZoom(): number {
 }
 
 function App() {
-  const { song, dispatch, canUndo } = useSong()
+  const { song, dispatch, canUndo, canRedo } = useSong()
   const [engine] = useState<AudioEngine>(createToneEngine)
   // decoded audio per break, so undoing a load or an eject finds the right sound again
   const [buffers, setBuffers] = useState<ReadonlyMap<string, AudioBuffer>>(() => new Map())
@@ -141,6 +141,7 @@ function App() {
     clearSelected: () => selected !== null && dispatch({ type: 'clearStep', index: selected }),
     muteSelected: () => step && dispatch({ type: 'setStep', index: selected!, patch: { muted: !step.muted } }),
     selectPrev: () => song.break && selectStep(((selected ?? 0) - 1 + pattern.steps.length) % pattern.steps.length),
+    hearSlice: (i) => song.break && i < song.slices.length && pickSlice(i),
     selectNext: () => song.break && selectStep(selected === null ? 0 : (selected + 1) % pattern.steps.length),
   })
 
@@ -210,7 +211,7 @@ function App() {
             }}
           />
         </section>
-        <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} dispatch={dispatch}>
+        <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} canRedo={canRedo} dispatch={dispatch}>
           <GroovePanel current={pattern.preset ?? null} disabled={song.break === null} onPick={(id) => dispatch({ type: 'groove', id, seed: Date.now() })} />
         </TransportRow>
         <StepSection

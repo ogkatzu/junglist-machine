@@ -179,3 +179,14 @@ test('the picked-slice readout drops a slice that no longer exists', async () =>
   fireEvent.keyDown(document.body, { key: 'z', metaKey: true })
   expect(screen.getByText(/^-- \/ 16/)).toBeInTheDocument()
 })
+
+test('a pad key hears its slice and puts it on the selected step; keys past the chop do nothing', async () => {
+  const user = await loadedApp()
+  await user.click(screen.getByRole('button', { name: /^Step 2: / }))
+  await user.click(screen.getByRole('button', { name: 'Chop into 8' }))
+  const before = screen.getByRole('button', { name: /^Step 2: / }).getAttribute('aria-label')
+  fireEvent.keyDown(document.body, { key: 'w' })
+  expect(screen.getByRole('button', { name: /^Step 2: / })).toHaveAttribute('aria-label', before)
+  fireEvent.keyDown(document.body, { key: '3' })
+  expect(screen.getByRole('button', { name: /^Step 2: slice 03/ })).toBeInTheDocument()
+})

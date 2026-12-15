@@ -14,6 +14,7 @@ export function TransportRow({
   current,
   bars,
   canUndo,
+  canRedo,
   dispatch,
   children,
 }: {
@@ -22,6 +23,7 @@ export function TransportRow({
   current: PatternId
   bars: PatternBars
   canUndo: boolean
+  canRedo: boolean
   dispatch(a: SongAction): void
   children?: ReactNode
 }) {
@@ -68,6 +70,7 @@ export function TransportRow({
           ))}
           <Key label="VARY" variant="go" title="A fresh jungle re-edit of this pattern" onPress={() => dispatch({ type: 'vary', seed: Date.now() })} />
           <Key label="UNDO" variant="dark" disabled={!canUndo} onPress={() => dispatch({ type: 'undo' })} />
+          <Key label="REDO" variant="dark" disabled={!canRedo} onPress={() => dispatch({ type: 'redo' })} />
         </div>
       </div>
       {children}

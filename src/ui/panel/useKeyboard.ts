@@ -8,7 +8,12 @@ export interface KeyHandlers {
   muteSelected(): void
   selectPrev(): void
   selectNext(): void
+  /** a pad key: hear slice i (0-based) */
+  hearSlice(i: number): void
 }
+
+/** Two rows of eight pads: 1-8 are slices 1-8, Q-I are slices 9-16. */
+export const PAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i']
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -20,7 +25,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   )
 }
 
-/** The panel's keyboard: Space play/stop, Cmd/Ctrl+Z undo, +Shift redo, Delete clear, M mute, ←/→ move. */
+/** The panel's keyboard: Space play/stop, Cmd/Ctrl+Z undo, +Shift redo, Delete clear, M mute, ←/→ move, 1-8 and Q-I hear slices. */
 export function useKeyboard(handlers: KeyHandlers): void {
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (isTypingTarget(e.target)) return
@@ -43,6 +48,7 @@ export function useKeyboard(handlers: KeyHandlers): void {
     else if (e.key === 'm' || e.key === 'M') handlers.muteSelected()
     else if (e.key === 'ArrowLeft' && !inSlider) handlers.selectPrev()
     else if (e.key === 'ArrowRight' && !inSlider) handlers.selectNext()
+    else if (!inSlider && !e.repeat && PAD_KEYS.includes(e.key.toLowerCase())) handlers.hearSlice(PAD_KEYS.indexOf(e.key.toLowerCase()))
     else return
     e.preventDefault()
   })

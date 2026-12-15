@@ -22,10 +22,11 @@ Drop an audio file of a drum break (WAV, MP3, AIFF; under 30 seconds) onto the c
 | Key | Does |
 |---|---|
 | Space | Start / stop |
-| Cmd/Ctrl + Z | Undo (add Shift to redo) |
+| Cmd/Ctrl + Z | Undo (add Shift to redo; or the UNDO / REDO keys) |
 | ← / → | Previous / next step |
 | Delete | Clear the selected step |
 | M | Mute the selected step |
+| 1–8, Q–I | Hear slices 1–16 (and put the slice on the selected step) |
 
 ## Develop
 

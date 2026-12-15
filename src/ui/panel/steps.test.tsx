@@ -99,9 +99,18 @@ describe('StepSection', () => {
 })
 
 describe('TransportRow', () => {
+  test('REDO is off until there is something to redo, then redoes', async () => {
+    const dispatch = vi.fn()
+    const { rerender } = render(<TransportRow tempo={170} swing={0.1} current="A" bars={2} canUndo canRedo={false} dispatch={dispatch} />)
+    expect(screen.getByRole('button', { name: 'REDO' })).toBeDisabled()
+    rerender(<TransportRow tempo={170} swing={0.1} current="A" bars={2} canUndo canRedo dispatch={dispatch} />)
+    await userEvent.click(screen.getByRole('button', { name: 'REDO' }))
+    expect(dispatch).toHaveBeenCalledWith({ type: 'redo' })
+  })
+
   const row = (over: Partial<Parameters<typeof TransportRow>[0]> = {}) => {
     const dispatch = vi.fn()
-    render(<TransportRow tempo={170} swing={0.1} current="A" bars={2} canUndo dispatch={dispatch} {...over} />)
+    render(<TransportRow tempo={170} swing={0.1} current="A" bars={2} canUndo canRedo={false} dispatch={dispatch} {...over} />)
     return dispatch
   }
 
