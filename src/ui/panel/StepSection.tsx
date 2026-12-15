@@ -9,6 +9,7 @@ const LEGEND = [
   ['s', 'SNARE'],
   ['h', 'HAT'],
   ['g', 'GHOST'],
+  ['c', 'CRASH'],
 ] as const
 
 const tweakTag = (st: Step) => (st.reverse ? 'REV' : st.pitch !== 0 ? (st.pitch > 0 ? `+${st.pitch}` : String(st.pitch)) : null)

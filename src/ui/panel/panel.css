@@ -98,8 +98,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .chops{display:flex;align-items:flex-end;gap:12px}
 .chops .lab{margin-right:6px;padding-bottom:12px}
 .chops .drumlab{margin-left:10px}
-.chops .drums{display:grid;grid-template-columns:repeat(3,58px);gap:6px;align-self:center}
-.drums .key{width:100%}.drums .key .cap{min-width:0;height:22px;padding:0 4px;font-size:8px;letter-spacing:.08em}
+.chops .drums{display:grid;grid-template-columns:repeat(3,58px);gap:4px 6px;align-self:flex-end}
+.drums .key{width:100%}.drums .key .cap{min-width:0;height:20px;padding:0 4px;font-size:8px;letter-spacing:.08em}
 .slice{display:flex;flex-direction:column;gap:10px}
 .slicehead{display:flex;align-items:center;gap:12px}
 .slicehead .tagbig{display:flex;align-items:center;gap:10px;font-size:15px;letter-spacing:.12em;text-shadow:1px 1px 0 var(--chassis-lo)}
@@ -120,6 +120,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .rowB{display:flex;gap:34px;align-items:flex-start}
 .grp{display:flex;flex-direction:column;gap:8px}
 .grp .keys{display:flex;gap:10px;align-items:flex-end}
+.histkeys{display:grid;grid-template-rows:1fr 1fr;gap:8px}.histkeys .key{width:100%}.histkeys .key .cap{min-width:56px;height:24px;padding:0 6px;font-size:8px;letter-spacing:.08em}
 .grooves .gkeys{display:grid;grid-template-columns:repeat(4,72px);gap:8px 8px}
 .grooves .key{width:100%}.grooves .key .cap{min-width:0;height:24px;padding:0 4px;font-size:8px;letter-spacing:.08em}
 .tempo{display:flex;gap:12px;align-items:center}
@@ -181,7 +182,7 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 .lrow .dot{display:block;width:3px;height:3px;background:#3a2140}
 .step .key:disabled .cap{filter:saturate(.3) brightness(.55)}
 .step .tagd b{min-width:18px;text-align:center}
-.cartridge .clabel{white-space:nowrap;gap:8px;align-items:baseline}.cartridge .clabel b{font-size:12px;overflow:hidden;text-overflow:clip}
+.cartridge .clabel{white-space:nowrap;gap:8px;align-items:baseline}.cartridge .clabel b{font-size:12px;overflow:hidden;text-overflow:ellipsis;min-width:0}.cartridge .clabel span{flex:none}
 /* the canvas must not size its own box: it is drawn to whatever the screen gives it */
 .bezel .screen{position:relative;overflow:hidden}
 .bezel .screen canvas.wave{position:absolute;inset:4px 4px 0 4px;width:calc(100% - 8px);height:calc(100% - 4px)}

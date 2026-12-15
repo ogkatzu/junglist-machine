@@ -69,8 +69,10 @@ export function TransportRow({
             <Key key={b} under={String(b)} ariaLabel={b === 1 ? '1 bar' : `${b} bars`} lamp={bars === b} pressed={bars === b} onPress={() => dispatch({ type: 'setBars', bars: b })} />
           ))}
           <Key label="VARY" variant="go" title="A fresh jungle re-edit of this pattern" onPress={() => dispatch({ type: 'vary', seed: Date.now() })} />
-          <Key label="UNDO" variant="dark" disabled={!canUndo} onPress={() => dispatch({ type: 'undo' })} />
-          <Key label="REDO" variant="dark" disabled={!canRedo} onPress={() => dispatch({ type: 'redo' })} />
+          <div className="histkeys">
+            <Key label="UNDO" variant="dark" disabled={!canUndo} onPress={() => dispatch({ type: 'undo' })} />
+            <Key label="REDO" variant="dark" disabled={!canRedo} onPress={() => dispatch({ type: 'redo' })} />
+          </div>
         </div>
       </div>
       {children}
