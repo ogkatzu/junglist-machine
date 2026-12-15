@@ -3,6 +3,7 @@ import { remapSliceIndex } from './breakInfo'
 export const STEPS_PER_BAR = 16
 export type PatternId = 'A' | 'B' | 'C'
 export type PatternBars = 1 | 2 | 4
+export type Roll = 1 | 2 | 3 | 4
 
 export interface Step {
   /** index into song.slices, or null for silence */
@@ -15,6 +16,8 @@ export interface Step {
   length: number
   reverse: boolean
   muted: boolean
+  /** how many evenly spaced hits the step plays; missing means 1 */
+  roll?: Roll
 }
 
 export interface Pattern {
@@ -24,7 +27,7 @@ export interface Pattern {
 }
 
 export function emptyStep(): Step {
-  return { slice: null, pitch: 0, volume: 0.9, length: 1, reverse: false, muted: false }
+  return { slice: null, pitch: 0, volume: 0.9, length: 1, reverse: false, muted: false, roll: 1 }
 }
 
 export function emptyPattern(bars: PatternBars = 2): Pattern {
@@ -64,6 +67,7 @@ export function updateStep(p: Pattern, index: number, patch: Partial<Step>): Pat
   next.pitch = clamp(Math.round(next.pitch), -12, 12)
   next.volume = clamp(next.volume, 0, 1)
   next.length = clamp(next.length, 0.1, 1)
+  if (next.roll !== undefined) next.roll = clamp(Math.round(next.roll), 1, 4) as Roll
   const steps = p.steps.slice()
   steps[index] = next
   return { ...p, steps }

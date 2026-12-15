@@ -2,7 +2,7 @@ import * as Tone from 'tone'
 import type { Slice } from '../model/breakInfo'
 import type { Step } from '../model/pattern'
 import { DEFAULT_TEMPO, clampTempo, type Song } from '../model/song'
-import { planHit, swingDelay, type Hit } from './hits'
+import { planHit, rollHits, stepDuration, swingDelay, type Hit } from './hits'
 import { isAccent } from './metronome'
 
 export interface AudioEngine {
@@ -91,6 +91,14 @@ export function createToneEngine(): AudioEngine {
     voice = null
   }
 
+  /** Plays a step's hit, repeated across the step when it rolls; each repeat chokes the last. */
+  function playRoll(hit: Hit, at: number, tempo: number, roll = 1) {
+    for (const r of rollHits(hit, stepDuration(tempo), roll)) {
+      choke(at + r.delay)
+      voice = sound(r.hit, at + r.delay)
+    }
+  }
+
   function scheduleGroove() {
     counter = 0
     scheduleId = transport.scheduleRepeat(
@@ -105,8 +113,7 @@ export function createToneEngine(): AudioEngine {
         Tone.getDraw().schedule(() => emit(index), at)
         const hit = planHit(step, step.slice === null ? undefined : s.slices[step.slice], s.break.durationSec, s.tempo, s.break.originalTempo)
         if (!hit) return
-        choke(at)
-        voice = sound(hit, at)
+        playRoll(hit, at, s.tempo, step.roll)
       },
       '16n',
       0,
@@ -189,9 +196,7 @@ export function createToneEngine(): AudioEngine {
       if (!s || !s.break || !forward) return
       const hit = planHit(step, slice, s.break.durationSec, s.tempo, s.break.originalTempo)
       if (!hit) return
-      const at = Tone.now()
-      choke(at)
-      voice = sound(hit, at)
+      playRoll(hit, Tone.now(), s.tempo, step.roll)
     },
     decode(bytes) {
       return Tone.getContext().decodeAudioData(bytes)
