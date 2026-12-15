@@ -6,7 +6,7 @@ The panel is styled after a 90s hardware drum machine.
 
 ## Status
 
-**v0.3.0: Rolls & Groove Presets.** You can load a break, slice it, start from one of eight groove presets (press it again for a fresh take), and program and roll steps by hand. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
+**v0.3.0: Rolls & Groove Presets.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets (press it again for a fresh take), and program and roll steps by hand. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
 
 ## Run it
 
@@ -17,7 +17,7 @@ npm install
 npm run dev        # open http://localhost:5173
 ```
 
-Drop an audio file of a drum break (WAV, MP3, AIFF; under 30 seconds) onto the cartridge slot, then press **START**.
+Drop an audio file of a drum break (WAV, MP3, AIFF; under 30 seconds) onto the cartridge slot, then press **START**. Click a slice on the waveform to hear it and see which drum it was guessed as; press a **DRUM** key to correct it. Then pick a groove under **GROOVES**.
 
 | Key | Does |
 |---|---|
@@ -52,5 +52,6 @@ src/
 - [PRODUCT.md](PRODUCT.md): who it's for and the tone
 - [BOARD.md](BOARD.md): the Kanban board
 - [docs/superpowers/plans/](docs/superpowers/plans/): implementation plans, one per phase
+- [Rolls & groove presets spec](docs/superpowers/specs/2026-12-15-rolls-groove-presets-design.md): v0.3.0, including drum guessing and the DRUM keys
 
 When a phase lands on `main`, bump `version` in `package.json` and add its entry to `CHANGELOG.md`.

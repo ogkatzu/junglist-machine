@@ -111,3 +111,13 @@ The preset's key lamp shows which preset the current pattern last came from. The
 ## Left to the builder
 - Exact step-key mark and ROLL readout styling, within DESIGN.md.
 - How seeds are drawn (the time, as VARY does).
+
+## Addendum: drum guessing and DRUM keys (after the first listen test)
+
+The owner's listen test found 2-STEP playing slice 01 for every hit. The drum guesser judged each slice alone against fixed limits, and on real breaks (cymbal ringing through every hit) it called almost everything a snare. Approved fix:
+
+- **Guessing against the whole break.** At each slice start, measure how much the bass (<150 Hz), body (150 Hz–3 kHz) and top (>6 kHz) jump compared with the 40 ms before. A kick is dull for its body or carries real bass. A snare is bright for its body with little bass. A hat jumps only in the top. A crash is top-heavy and rings past 0.4 s. A small body jump is a ghost. The beat grid (from the break's bar length) settles close calls: beats 1 and 3 lean kick, 2 and 4 snare. If no kick is found (bass-cut breaks), hits on beats 1 and 3 clearly duller than the snares become kicks. Tuned against the rhythm-lab Amen pack (20 files) and the Ed Solo breaks.
+- **DRUM keys.** KICK / SNARE / HAT / GHOST / CRASH keys sit next to CHOP INTO. The picked slice's drum is lit blue and named in the read line (`SLICE 03 / 16 · SNARE`). Pressing a key sets that slice's drum, as one undo step. A small mark under each slice on the waveform shows its drum.
+- **Grooves follow the correction.** A groove whose pattern is still exactly its first take is laid again with the new drum. An edited one is left alone, and pressing the groove applies the correction.
+- **Safety net.** A role preset's snare never plays the kick's slice when the break has more than one slice.
+- Re-chopping guesses again and drops hand-set drums. That's accepted: the slices themselves change.

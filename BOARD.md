@@ -7,11 +7,11 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - [ ] Write Phase 2 plan (Timeline, save & export)
 
 ## 🔨 In Progress
-- [ ] v0.3.0 Rolls & groove presets — built on branch `v0.3-rolls-grooves`, waiting on your listen test (tune the 8 grooves by ear)
+- [ ] v0.3.0 Rolls & groove presets — listen-tested, in a pull request from `v0.3-rolls-grooves`; merge, then tag v0.3.0
   - [x] Rolls ×2/×3/×4 per step
   - [x] 8 groove presets (AMEN, 2-STEP, HALF, THINK, CHOP, GHOST, SPARSE, FILL)
   - [x] Steady random: press the lit preset for a fresh take
-  - [x] Better drum guessing + DRUM keys to correct a slice by hand (after your first listen test)
+  - [x] Better drum guessing + DRUM keys to correct a slice by hand (after your first listen test) — listen-tested
 
 ## 📋 Backlog
 **Phase 1 — Chop & Groove**
