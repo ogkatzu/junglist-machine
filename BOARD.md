@@ -3,10 +3,11 @@
 Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md)
 
 ## 🎯 Next
+- [ ] v0.3.1 leftovers: M key by position (Hebrew layout), click accent after eject, stray click on load, RESET empty undo on old data; Phase 2 saving must not find audio by breakId
 - [ ] Write Phase 2 plan (Timeline, save & export)
 
 ## 🔨 In Progress
-- [ ] v0.3.1 Polish — built on branch `v0.3.1-polish`, waiting on your listen test and the before/after screenshots
+- [ ] v0.3.1 Polish — in a pull request from `v0.3.1-polish`; merge, then tag v0.3.1
   - [x] Phase 1 review minors (tails after Stop, eject lamp, empty undo steps, slice readout, load error, buffer ids, mid-bar start, fader cancel, waveform redraw)
   - [x] v0.3 leftovers (NaN roll, SPARSE stays sparse, hand-set drums survive re-chop)
   - [x] REDO key, keyboard pads, design pass
