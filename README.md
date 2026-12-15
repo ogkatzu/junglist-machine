@@ -1,0 +1,56 @@
+# Junglist Machine
+
+A browser workstation for making 90s intelligent drum & bass and jungle, built for people who don't read music. Chop the Amen break, build a groove on a step grid, and (in later phases) add bass, pads, vocal chops and effects, then export a WAV.
+
+The panel is styled after a 90s hardware drum machine.
+
+## Status
+
+**v0.2.0: Chop & Groove.** You can load a break, slice it, and program a groove that plays. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
+
+## Run it
+
+Needs Node 20.19 or newer.
+
+```bash
+npm install
+npm run dev        # open http://localhost:5173
+```
+
+Drop an audio file of a drum break (WAV, MP3, AIFF; under 30 seconds) onto the cartridge slot, then press **START**.
+
+| Key | Does |
+|---|---|
+| Space | Start / stop |
+| Cmd/Ctrl + Z | Undo (add Shift to redo) |
+| ← / → | Previous / next step |
+| Delete | Clear the selected step |
+| M | Mute the selected step |
+
+## Develop
+
+```bash
+npm test           # Vitest suite
+npm run lint       # oxlint
+npm run build      # type-check + production build
+```
+
+Stack: Vite, React 19, TypeScript, Tone.js, Vitest + Testing Library.
+
+```
+src/
+  model/    the song as plain JSON: break, slices, patterns
+  state/    reducer with undo history
+  audio/    Tone.js engine, break loading, hit detection and drum classification
+  ui/panel/ the drum-machine panel components
+```
+
+## Project docs
+
+- [Design spec](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md): what the app is and its phases
+- [design/DESIGN.md](design/DESIGN.md): the visual rules (binding for all UI work)
+- [PRODUCT.md](PRODUCT.md): who it's for and the tone
+- [BOARD.md](BOARD.md): the Kanban board
+- [docs/superpowers/plans/](docs/superpowers/plans/): implementation plans, one per phase
+
+When a phase lands on `main`, bump `version` in `package.json` and add its entry to `CHANGELOG.md`.
