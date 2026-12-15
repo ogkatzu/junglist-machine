@@ -49,6 +49,8 @@ export function createToneEngine(): AudioEngine {
   let backward: Tone.ToneAudioBuffer | null = null
   let counter = 0
   let voice: Tone.ToneBufferSource | null = null
+  /** every hit sounding or already scheduled in the lookahead, so stop can cut them all */
+  const live = new Set<Tone.ToneBufferSource>()
   /** when the current voice's own LENGTH ends (audio-clock seconds) */
   let voiceEnd = 0
   /** bumped by every play and stop, so a play that was overtaken while unlocking gives up */
@@ -66,9 +68,11 @@ export function createToneEngine(): AudioEngine {
       fadeIn: 0.001,
       fadeOut: 0.004,
       onended: () => {
+        live.delete(src)
         if (voice === src) voice = null
       },
     }).toDestination()
+    live.add(src)
     // Tone's duration is real time; the hit's is break time, so divide by the playback speed
     src.start(time, hit.offset, hit.duration / hit.rate, hit.gain)
     voiceEnd = time + hit.duration / hit.rate
@@ -97,6 +101,19 @@ export function createToneEngine(): AudioEngine {
       choke(at + r.delay)
       voice = sound(r.hit, at + r.delay)
     }
+  }
+
+  /** Cuts every hit, including ones scheduled but not started yet. */
+  function silenceAll(time: number) {
+    for (const src of live) {
+      try {
+        src.stop(time)
+      } catch {
+        // already finished
+      }
+    }
+    live.clear()
+    voice = null
   }
 
   function scheduleGroove() {
@@ -171,7 +188,7 @@ export function createToneEngine(): AudioEngine {
       transport.position = 0
       const wasGroove = mode === 'groove'
       clearSchedule()
-      if (voice) choke(Tone.now())
+      if (live.size) silenceAll(Tone.now())
       if (wasGroove) Tone.getDraw().cancel(0)
       emit(null)
     },
@@ -180,12 +197,22 @@ export function createToneEngine(): AudioEngine {
     },
     isPlaying: () => playing,
     setBreak(buffer) {
-      if (voice) choke(Tone.now())
+      if (live.size) silenceAll(Tone.now())
       forward = buffer ? new Tone.ToneAudioBuffer(buffer) : null
       backward = buffer ? reversedCopy(buffer) : null
-      if (playing && forward && mode === 'click') {
+      if (!playing) return
+      if (forward && mode === 'click') {
+        // the groove starts from beat 1, not wherever the click had got to
+        transport.stop()
         clearSchedule()
+        transport.position = 0
         scheduleGroove()
+        transport.start()
+      } else if (!forward && mode === 'groove') {
+        clearSchedule()
+        Tone.getDraw().cancel(0)
+        emit(null)
+        scheduleClick()
       }
     },
     setSong(next) {
