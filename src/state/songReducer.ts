@@ -80,7 +80,7 @@ export function applySongAction(s: Song, a: SongAction): Song {
       return { ...s, slices: moveMarker(s.slices, a.boundary, a.time) }
     case 'setSliceKind': {
       const old = s.slices[a.index]
-      if (!old || old.kind === a.kind) return s
+      if (!old || (old.kind === a.kind && old.manual)) return s
       const slices = s.slices.map((x, i): Slice => (i === a.index ? { ...x, kind: a.kind, manual: true } : x))
       const brk = s.break
       // a groove still exactly as first laid is laid again, so the new drum is heard at once

@@ -134,10 +134,14 @@ describe('songReducer', () => {
     expect(songReducer(h, { type: 'undo' }).present.slices[3].kind).toBe('s')
   })
 
-  test('setting the drum a slice already has, or of a slice that does not exist, changes nothing', () => {
+  test('setting the drum of a slice that does not exist changes nothing', () => {
     const h = loaded()
     expect(songReducer(h, { type: 'setSliceKind', index: 99, kind: 'k' })).toBe(h)
-    expect(songReducer(h, { type: 'setSliceKind', index: 2, kind: 's' })).toBe(h)
+  })
+
+  test('pressing the drum a slice already has confirms it as set by hand', () => {
+    const s = songReducer(loaded(), { type: 'setSliceKind', index: 2, kind: 's' }).present
+    expect(s.slices[2]).toMatchObject({ kind: 's', manual: true })
   })
 
   test('setSliceKind marks the slice as set by hand', () => {

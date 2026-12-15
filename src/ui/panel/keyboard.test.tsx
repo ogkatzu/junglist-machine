@@ -78,20 +78,27 @@ test('M with Cmd held is not a mute', () => {
 
 test('1 to 8 hear slices 1 to 8, q to i hear slices 9 to 16', () => {
   const { h } = setup()
-  fireEvent.keyDown(document.body, { key: '1' })
-  fireEvent.keyDown(document.body, { key: '8' })
-  fireEvent.keyDown(document.body, { key: 'q' })
-  fireEvent.keyDown(document.body, { key: 'I' })
+  fireEvent.keyDown(document.body, { key: '1', code: 'Digit1' })
+  fireEvent.keyDown(document.body, { key: '8', code: 'Digit8' })
+  fireEvent.keyDown(document.body, { key: 'q', code: 'KeyQ' })
+  fireEvent.keyDown(document.body, { key: 'I', code: 'KeyI' })
   expect(h.hearSlice.mock.calls).toEqual([[0], [7], [8], [15]])
 })
 
 test('pad keys are ignored in a text field, on a fader, and with Cmd, Ctrl or Alt', () => {
   const { h, input, slider } = setup()
-  fireEvent.keyDown(input, { key: '1' })
-  fireEvent.keyDown(slider, { key: '2' })
-  fireEvent.keyDown(document.body, { key: 'q', metaKey: true })
-  fireEvent.keyDown(document.body, { key: 'w', ctrlKey: true })
-  fireEvent.keyDown(document.body, { key: 'e', altKey: true })
-  fireEvent.keyDown(document.body, { key: '9' })
+  fireEvent.keyDown(input, { key: '1', code: 'Digit1' })
+  fireEvent.keyDown(slider, { key: '2', code: 'Digit2' })
+  fireEvent.keyDown(document.body, { key: 'q', code: 'KeyQ', metaKey: true })
+  fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW', ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: 'e', code: 'KeyE', altKey: true })
+  fireEvent.keyDown(document.body, { key: '9', code: 'Digit9' })
   expect(h.hearSlice).not.toHaveBeenCalled()
+})
+
+test('pads follow the key position, so they work on any keyboard layout', () => {
+  const { h } = setup()
+  fireEvent.keyDown(document.body, { key: '/', code: 'KeyQ' })
+  fireEvent.keyDown(document.body, { key: '&', code: 'Digit1' })
+  expect(h.hearSlice.mock.calls).toEqual([[8], [0]])
 })
