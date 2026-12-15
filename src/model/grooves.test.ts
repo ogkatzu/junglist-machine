@@ -161,3 +161,14 @@ describe('dealing a fresh take', () => {
     }
   })
 })
+
+test('sparse fresh takes add no ghosts or rolls', () => {
+  const grid = gridSteps('sparse')
+  for (let seed = 1; seed <= 50; seed++) {
+    const p = dealGroove('sparse', amenish, 2, brk, mulberry32(seed))
+    p.steps.forEach((st, i) => {
+      if (!grid[i]) expect(st.slice, `seed ${seed} step ${i}`).toBeNull()
+      expect(st.roll ?? 1).toBe(1)
+    })
+  }
+})

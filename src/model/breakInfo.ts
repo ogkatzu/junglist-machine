@@ -7,6 +7,8 @@ export interface Slice {
   start: number
   end: number
   kind: SliceKind
+  /** set when the user picked the drum with a DRUM key; kept across a re-chop */
+  manual?: true
 }
 
 export interface BreakInfo {
