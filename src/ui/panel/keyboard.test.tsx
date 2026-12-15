@@ -11,13 +11,19 @@ function setup() {
     muteSelected: vi.fn(),
     selectPrev: vi.fn(),
     selectNext: vi.fn(),
+    hearSlice: vi.fn(),
   }
   function Probe() {
     useKeyboard(h)
-    return <input aria-label="field" />
+    return (
+      <>
+        <input aria-label="field" />
+        <div role="slider" aria-label="fader" tabIndex={0} />
+      </>
+    )
   }
   const view = render(<Probe />)
-  return { h, input: view.getByLabelText('field') }
+  return { h, input: view.getByLabelText('field'), slider: view.getByLabelText('fader') }
 }
 
 test('Space toggles playback, once per press', () => {
@@ -68,4 +74,31 @@ test('M with Cmd held is not a mute', () => {
   const { h } = setup()
   fireEvent.keyDown(document.body, { key: 'm', metaKey: true })
   expect(h.muteSelected).not.toHaveBeenCalled()
+})
+
+test('1 to 8 hear slices 1 to 8, q to i hear slices 9 to 16', () => {
+  const { h } = setup()
+  fireEvent.keyDown(document.body, { key: '1', code: 'Digit1' })
+  fireEvent.keyDown(document.body, { key: '8', code: 'Digit8' })
+  fireEvent.keyDown(document.body, { key: 'q', code: 'KeyQ' })
+  fireEvent.keyDown(document.body, { key: 'I', code: 'KeyI' })
+  expect(h.hearSlice.mock.calls).toEqual([[0], [7], [8], [15]])
+})
+
+test('pad keys are ignored in a text field, on a fader, and with Cmd, Ctrl or Alt', () => {
+  const { h, input, slider } = setup()
+  fireEvent.keyDown(input, { key: '1', code: 'Digit1' })
+  fireEvent.keyDown(slider, { key: '2', code: 'Digit2' })
+  fireEvent.keyDown(document.body, { key: 'q', code: 'KeyQ', metaKey: true })
+  fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW', ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: 'e', code: 'KeyE', altKey: true })
+  fireEvent.keyDown(document.body, { key: '9', code: 'Digit9' })
+  expect(h.hearSlice).not.toHaveBeenCalled()
+})
+
+test('pads follow the key position, so they work on any keyboard layout', () => {
+  const { h } = setup()
+  fireEvent.keyDown(document.body, { key: '/', code: 'KeyQ' })
+  fireEvent.keyDown(document.body, { key: '&', code: 'Digit1' })
+  expect(h.hearSlice.mock.calls).toEqual([[8], [0]])
 })

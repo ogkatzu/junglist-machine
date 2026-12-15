@@ -40,9 +40,20 @@ export async function analyseBreak(buffer: AudioBuffer, name: string): Promise<{
   const durationSec = Math.round(buffer.duration * 1000) / 1000
   const bars = guessBars(durationSec)
   return {
-    info: { name, durationSec, bars, originalTempo: originalTempo(durationSec, bars) },
+    info: { name, durationSec, bars, originalTempo: originalTempo(durationSec, bars), id: breakId(samples) },
     slices: kindsFor(chopEqual(durationSec, 16), samples, buffer.sampleRate, durationSec / (bars * 4)),
   }
+}
+
+/** A short id from the audio itself (FNV-1a over every 64th sample and the length), so two files with the same name and length stay apart. */
+export function breakId(samples: Float32Array): string {
+  const bits = new Uint32Array(samples.buffer, samples.byteOffset, samples.length)
+  let h = 0x811c9dc5 ^ samples.length
+  for (let i = 0; i < bits.length; i += 64) {
+    h ^= bits[i]
+    h = Math.imul(h, 0x01000193)
+  }
+  return (h >>> 0).toString(16)
 }
 
 /** Adds a drum kind to each span by listening to its start against the rest of the break. beatSec helps settle close calls. */

@@ -6,7 +6,7 @@ The panel is styled after a 90s hardware drum machine.
 
 ## Status
 
-**v0.3.0: Rolls & Groove Presets.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets (press it again for a fresh take), and program and roll steps by hand. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
+**v0.3.1: Rolls & Groove Presets, polished.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets (press it again for a fresh take), and program and roll steps by hand. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
 
 ## Run it
 
@@ -22,10 +22,11 @@ Drop an audio file of a drum break (WAV, MP3, AIFF; under 30 seconds) onto the c
 | Key | Does |
 |---|---|
 | Space | Start / stop |
-| Cmd/Ctrl + Z | Undo (add Shift to redo) |
+| Cmd/Ctrl + Z | Undo (add Shift to redo; or the UNDO / REDO keys) |
 | ← / → | Previous / next step |
 | Delete | Clear the selected step |
 | M | Mute the selected step |
+| 1–8, Q–I | Hear slices 1–16 (and put the slice on the selected step) |
 
 ## Develop
 
@@ -53,5 +54,6 @@ src/
 - [BOARD.md](BOARD.md): the Kanban board
 - [docs/superpowers/plans/](docs/superpowers/plans/): implementation plans, one per phase
 - [Rolls & groove presets spec](docs/superpowers/specs/2026-12-15-rolls-groove-presets-design.md): v0.3.0, including drum guessing and the DRUM keys
+- [v0.3.1 polish spec](docs/superpowers/specs/2026-12-15-polish-v0.3.1-design.md): the fixes, REDO, keyboard pads and the design pass
 
 When a phase lands on `main`, bump `version` in `package.json` and add its entry to `CHANGELOG.md`.

@@ -135,3 +135,58 @@ test('picking a groove rewrites the steps, and pressing it again deals a take', 
   expect(twoStep).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: /^Step 5: slice/ })).toBeInTheDocument()
 })
+
+async function loadedApp(durationSec = 7.03) {
+  const user = userEvent.setup()
+  fake.decode.mockResolvedValueOnce(fakeAudioBuffer(new Float32Array(Math.round(durationSec * 44100))))
+  render(<App />)
+  await user.upload(screen.getByLabelText('Choose a break file'), new File(['x'], 'amen.wav', { type: 'audio/wav' }))
+  await screen.findByRole('button', { name: /^Step 1: slice/ })
+  return user
+}
+
+test('the load error clears on eject', async () => {
+  const user = await loadedApp()
+  fake.decode.mockRejectedValueOnce(new Error('EncodingError'))
+  await user.upload(screen.getByLabelText('Choose a break file'), new File(['x'], 'bad.wav', { type: 'audio/wav' }))
+  await screen.findByText(/isn't audio/)
+  await user.click(screen.getByRole('button', { name: 'EJECT' }))
+  expect(screen.queryByText(/isn't audio/)).toBeNull()
+})
+
+test('the load error clears by itself after 8 seconds', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const user = await loadedApp()
+    fake.decode.mockRejectedValueOnce(new Error('EncodingError'))
+    await user.upload(screen.getByLabelText('Choose a break file'), new File(['x'], 'bad.wav', { type: 'audio/wav' }))
+    await screen.findByText(/isn't audio/)
+    act(() => vi.advanceTimersByTime(8000))
+    expect(screen.queryByText(/isn't audio/)).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('the picked-slice readout drops a slice that no longer exists', async () => {
+  const user = await loadedApp()
+  await user.click(screen.getByRole('button', { name: 'Chop into 32' }))
+  const canvas = screen.getByRole('img', { name: 'Break waveform, 32 slices' })
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1600, height: 200, right: 1600, bottom: 200, x: 0, y: 0, toJSON() {} })
+  fireEvent.pointerDown(canvas, { clientX: 1590, clientY: 100 })
+  fireEvent.pointerUp(canvas, { clientX: 1590, clientY: 100 })
+  expect(screen.getByText(/^32 \/ 32/)).toBeInTheDocument()
+  fireEvent.keyDown(document.body, { key: 'z', metaKey: true })
+  expect(screen.getByText(/^-- \/ 16/)).toBeInTheDocument()
+})
+
+test('a pad key hears its slice and puts it on the selected step; keys past the chop do nothing', async () => {
+  const user = await loadedApp()
+  await user.click(screen.getByRole('button', { name: /^Step 2: / }))
+  await user.click(screen.getByRole('button', { name: 'Chop into 8' }))
+  const before = screen.getByRole('button', { name: /^Step 2: / }).getAttribute('aria-label')
+  fireEvent.keyDown(document.body, { key: 'w', code: 'KeyW' })
+  expect(screen.getByRole('button', { name: /^Step 2: / })).toHaveAttribute('aria-label', before)
+  fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' })
+  expect(screen.getByRole('button', { name: /^Step 2: slice 03/ })).toBeInTheDocument()
+})

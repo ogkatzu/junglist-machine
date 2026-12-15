@@ -181,6 +181,9 @@ export function dealGroove(id: GrooveId, slices: Slice[], bars: PatternBars, brk
     if (roles[at] === null) place(at, 'g', g.roll)
   })
 
+  // a breakdown stays bare: no new ghosts, no roll
+  if (id === 'sparse') return { bars, steps, preset: id }
+
   // a couple of new ghosts on empty off-beat 16ths
   const empties = grid.flatMap((g, i) => (g === null && roles[i] === null && i % 2 === 1 ? [i] : []))
   for (let n = 0; n < NEW_GHOSTS && empties.length > 0; n++) {

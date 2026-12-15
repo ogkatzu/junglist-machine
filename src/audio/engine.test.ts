@@ -174,6 +174,56 @@ describe('break sequencer', () => {
     expect(fake.sources).toHaveLength(0)
   })
 
+  test('stop cuts every scheduled hit, not only the last', async () => {
+    const engine = await playingSequencer()
+    const tick = scheduledClick()
+    tick(11)
+    tick(11.1)
+    engine.stop()
+    for (const src of fake.sources) expect(src.stop.mock.calls.at(-1)?.[0]).toBe(10)
+  })
+
+  test('stop does not throw when a source cannot be stopped', async () => {
+    const engine = await playingSequencer()
+    scheduledClick()(11)
+    fake.sources[0].stop.mockImplementation(() => {
+      throw new Error('not started')
+    })
+    expect(() => engine.stop()).not.toThrow()
+  })
+
+  test('ejecting while playing turns the step light off and falls back to the click', async () => {
+    const engine = await playingSequencer()
+    const seen: (number | null)[] = []
+    engine.onStep((i) => seen.push(i))
+    engine.setBreak(null)
+    expect(seen).toEqual([null])
+    expect(fake.transport.active.size).toBe(1)
+    expect((fake.transport.scheduleRepeat.mock.calls as unknown as unknown[][]).at(-1)?.[1]).toBe('4n')
+  })
+
+  test('a break loaded while the click plays starts the groove from bar 1', async () => {
+    const engine = createToneEngine()
+    await engine.play()
+    engine.setSong(amenSong())
+    fake.calls.length = 0
+    fake.transport.position = '0:2:1'
+    engine.setBreak(fakeBuffer())
+    expect(fake.calls).toEqual(['transport.stop', 'transport.start'])
+    expect(fake.transport.position).toBe(0)
+  })
+
+  test('play, stop, play during unlock starts the transport once', async () => {
+    const engine = createToneEngine()
+    engine.setBreak(fakeBuffer())
+    engine.setSong(amenSong())
+    const first = engine.play()
+    engine.stop()
+    const second = engine.play()
+    await Promise.all([first, second])
+    expect(fake.transport.start).toHaveBeenCalledTimes(1)
+  })
+
   test('muted steps make no sound', async () => {
     const engine = await playingSequencer()
     engine.setSong(applySongAction(amenSong(), { type: 'setStep', index: 0, patch: { muted: true } }))

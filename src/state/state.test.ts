@@ -134,10 +134,36 @@ describe('songReducer', () => {
     expect(songReducer(h, { type: 'undo' }).present.slices[3].kind).toBe('s')
   })
 
-  test('setting the drum a slice already has, or of a slice that does not exist, changes nothing', () => {
+  test('setting the drum of a slice that does not exist changes nothing', () => {
     const h = loaded()
     expect(songReducer(h, { type: 'setSliceKind', index: 99, kind: 'k' })).toBe(h)
-    expect(songReducer(h, { type: 'setSliceKind', index: 2, kind: 's' })).toBe(h)
+  })
+
+  test('pressing the drum a slice already has confirms it as set by hand', () => {
+    const s = songReducer(loaded(), { type: 'setSliceKind', index: 2, kind: 's' }).present
+    expect(s.slices[2]).toMatchObject({ kind: 's', manual: true })
+  })
+
+  test('setSliceKind marks the slice as set by hand', () => {
+    const s = songReducer(loaded(), { type: 'setSliceKind', index: 3, kind: 'k' }).present
+    expect(s.slices[3].manual).toBe(true)
+    expect(s.slices[2].manual).toBeUndefined()
+  })
+
+  test('a fader released at its old value adds no undo step', () => {
+    const h = loaded()
+    expect(songReducer(h, { type: 'setStep', index: 0, patch: { volume: h.present.patterns.A.steps[0].volume } })).toBe(h)
+  })
+
+  test('a hand-set drum survives a re-chop when a new slice starts within 20 ms', () => {
+    const h = songReducer(loaded(), { type: 'setSliceKind', index: 4, kind: 'k' })
+    const old = h.present.slices[4]
+    const fresh: Slice[] = chopEqual(7.03, 32).map((x) => ({ ...x, kind: 's' }))
+    fresh[8] = { ...fresh[8], start: old.start + 0.01 }
+    const s = songReducer(h, { type: 'setChop', chop: 32, slices: fresh }).present
+    expect(s.slices[8]).toMatchObject({ kind: 'k', manual: true })
+    expect(s.slices[9].kind).toBe('s')
+    expect(s.slices.filter((x) => x.manual)).toHaveLength(1)
   })
 
   test('an untouched groove first take is laid again with the new drum', () => {

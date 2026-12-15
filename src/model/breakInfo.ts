@@ -7,6 +7,8 @@ export interface Slice {
   start: number
   end: number
   kind: SliceKind
+  /** set when the user picked the drum with a DRUM key; kept across a re-chop */
+  manual?: true
 }
 
 export interface BreakInfo {
@@ -14,6 +16,8 @@ export interface BreakInfo {
   durationSec: number
   bars: number
   originalTempo: number
+  /** from the audio itself (see breakId); older breaks without one are told apart by name and length */
+  id?: string
 }
 
 type Span = { start: number; end: number }

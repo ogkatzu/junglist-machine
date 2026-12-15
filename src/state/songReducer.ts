@@ -34,6 +34,8 @@ export type SongAction =
   | { type: 'undo' }
   | { type: 'redo' }
 
+const HAND_SET_TOLERANCE_SEC = 0.02
+
 const withCurrent = (s: Song, f: (p: Pattern) => Pattern): Song => {
   const next = f(s.patterns[s.current])
   return next === s.patterns[s.current] ? s : { ...s, patterns: { ...s.patterns, [s.current]: next } }
@@ -56,7 +58,13 @@ export function applySongAction(s: Song, a: SongAction): Song {
     case 'setChop': {
       const old = s.slices.length
       const remapped = old > 0 ? mapPatterns(s, (p) => remapPattern(p, old, a.slices.length)) : s
-      return { ...remapped, chop: a.chop, slices: a.slices }
+      // a drum the user set by hand stays on the new slice that starts where it did
+      const hand = s.slices.filter((x) => x.manual)
+      const slices = a.slices.map((x): Slice => {
+        const kept = hand.find((o) => Math.abs(o.start - x.start) <= HAND_SET_TOLERANCE_SEC)
+        return kept ? { ...x, kind: kept.kind, manual: true } : x
+      })
+      return { ...remapped, chop: a.chop, slices }
     }
     case 'setBreakBars': {
       if (!s.break || s.break.bars === a.bars) return s
@@ -72,8 +80,8 @@ export function applySongAction(s: Song, a: SongAction): Song {
       return { ...s, slices: moveMarker(s.slices, a.boundary, a.time) }
     case 'setSliceKind': {
       const old = s.slices[a.index]
-      if (!old || old.kind === a.kind) return s
-      const slices = s.slices.map((x, i) => (i === a.index ? { ...x, kind: a.kind } : x))
+      if (!old || (old.kind === a.kind && old.manual)) return s
+      const slices = s.slices.map((x, i): Slice => (i === a.index ? { ...x, kind: a.kind, manual: true } : x))
       const brk = s.break
       // a groove still exactly as first laid is laid again, so the new drum is heard at once
       const refit = (p: Pattern): Pattern => {

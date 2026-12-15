@@ -6,6 +6,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-15 — Polish
+
+### Added
+- REDO key next to UNDO.
+- Keyboard pads: keys 1–8 and Q–I (by position, so any keyboard layout works) hear slices 1–16, and put the slice on the selected step, like clicking it on the waveform.
+- CRASH in the drum legend.
+
+### Changed
+- UNDO and REDO sit stacked, so the GROOVES keys fit on the panel.
+- Drums you set or confirm with a DRUM key stay when you re-chop, on any new slice that starts where yours did.
+- SPARSE fresh takes stay bare: no new ghost notes, no rolls.
+- The waveform draws its trace once per break instead of on every playhead move.
+
+### Fixed
+- STOP and EJECT cut every hit at once, including ones already scheduled.
+- Ejecting while playing turns the step light off.
+- Loading a break while the click plays starts the groove from beat 1.
+- Steps show no REV, pitch or roll tags while no break is loaded.
+- A fader released at its old value no longer adds an empty undo step.
+- The slice readout never names a slice that no longer exists.
+- The load error clears on EJECT, on the next load, and after 8 seconds.
+- Two different files with the same name and length keep their own sound.
+- An interrupted fader drag lets go instead of sticking.
+- A damaged roll value plays as a single hit instead of silencing the step.
+- The break name on the cartridge label no longer runs into the BRK-01 badge.
+
 ## [0.3.0] - 2026-12-15 — Rolls & Groove Presets
 
 ### Added
@@ -50,7 +76,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Audio engine with play, stop and tempo (Space starts and stops).
 - Metronome click at 170 BPM.
 
-[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ogkatzu/junglist-machine/releases/tag/v0.1.0

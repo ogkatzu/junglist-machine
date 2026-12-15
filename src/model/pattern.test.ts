@@ -83,3 +83,18 @@ test('updateStep clamps roll to a whole number from 1 to 4', () => {
   expect(updateStep(p, 0, { roll: 0 as Roll }).steps[0].roll).toBe(1)
   expect(updateStep(p, 0, { roll: 2.6 as Roll }).steps[0].roll).toBe(3)
 })
+
+describe('updateStep polish', () => {
+  test('updateStep returns the same pattern when the patch changes nothing', () => {
+    const p = originalOrderPattern(1, [0, 0.1, 0.2, 0.3], 1.6, 1)
+    expect(updateStep(p, 0, { volume: p.steps[0].volume })).toBe(p)
+    expect(updateStep(p, 0, { pitch: 0.2 })).toBe(p)
+  })
+
+  test('a roll that is not a finite number becomes 1', () => {
+    const p = originalOrderPattern(1, [0, 0.1], 1.6, 1)
+    const q = updateStep(p, 0, { roll: 3 })
+    expect(updateStep(q, 0, { roll: NaN as Roll }).steps[0].roll).toBe(1)
+    expect(updateStep(q, 0, { roll: Infinity as Roll }).steps[0].roll).toBe(1)
+  })
+})

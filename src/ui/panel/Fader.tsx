@@ -78,6 +78,8 @@ export function Fader({ label, value, min, max, step, display, onChange, onCommi
           if (!disabled && live !== null && e.buttons) fromPointer(e.clientY)
         }}
         onPointerUp={() => !disabled && commit()}
+        onPointerCancel={() => !disabled && commit()}
+        onLostPointerCapture={() => !disabled && commit()}
       >
         <div className="fscale l">{TICKS.map((b) => <i key={b} style={{ bottom: `${b}%` }} />)}</div>
         <div className="slot" />

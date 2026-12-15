@@ -29,6 +29,7 @@ describe('WaveWindow', () => {
   const setup = (bars = 4, selectedSlice: number | null = 2) => {
     const props = {
       buffer: fakeAudioBuffer(new Float32Array(Math.round(7.03 * 44100))),
+      samples: new Float32Array(Math.round(7.03 * 44100)),
       info: { name: 'AMEN', durationSec: 7.03, bars, originalTempo: 136.6 },
       slices,
       chop: 16 as const,

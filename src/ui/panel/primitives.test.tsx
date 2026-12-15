@@ -4,6 +4,8 @@ import { vi } from 'vitest'
 import { Key } from './Key'
 import { Led } from './Led'
 import { Chassis } from './Chassis'
+import { Fader } from './Fader'
+import { fireEvent } from '@testing-library/react'
 
 describe('Key', () => {
   test('lit lamp when lamp is true', () => {
@@ -63,5 +65,18 @@ describe('Chassis', () => {
     const { container } = render(<Chassis><p>inside</p></Chassis>)
     expect(screen.getByText('inside')).toBeInTheDocument()
     expect(container.querySelectorAll('.chassis > .screw')).toHaveLength(4)
+  })
+})
+
+describe('Fader', () => {
+  test('an interrupted drag commits where it was and lets go', () => {
+    const onCommit = vi.fn()
+    render(<Fader label="VOLUME" value={50} min={0} max={100} step={1} display={String} onChange={() => {}} onCommit={onCommit} />)
+    const track = screen.getByRole('slider', { name: 'VOLUME' })
+    track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 20, height: 100, right: 20, bottom: 100, x: 0, y: 0, toJSON() {} })
+    fireEvent.pointerDown(track, { clientY: 20, pointerId: 1 })
+    fireEvent.pointerCancel(track, { pointerId: 1 })
+    expect(onCommit).toHaveBeenCalledWith(80)
+    expect(track).toHaveAttribute('aria-valuenow', '50')
   })
 })
