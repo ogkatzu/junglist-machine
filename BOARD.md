@@ -4,14 +4,11 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 
 ## 🎯 Next
 - [ ] Phase 1 polish: deferred review minors (tails after Stop, frozen lamp after eject, no-op undo steps, stale slice readout, sticky load error, buffer key collision, mid-bar start, fader pointercancel, waveform redraw cost) + slice keyboard audition + Redo key + `/unslop` pass on the real screen
+- [ ] v0.3 leftovers: guard a NaN roll from a damaged saved song, check SPARSE fresh takes stay sparse, keep hand-set drums when re-chopping
 - [ ] Write Phase 2 plan (Timeline, save & export)
 
 ## 🔨 In Progress
-- [ ] v0.3.0 Rolls & groove presets — listen-tested, in a pull request from `v0.3-rolls-grooves`; merge, then tag v0.3.0
-  - [x] Rolls ×2/×3/×4 per step
-  - [x] 8 groove presets (AMEN, 2-STEP, HALF, THINK, CHOP, GHOST, SPARSE, FILL)
-  - [x] Steady random: press the lit preset for a fresh take
-  - [x] Better drum guessing + DRUM keys to correct a slice by hand (after your first listen test) — listen-tested
+- (nothing)
 
 ## 📋 Backlog
 **Phase 1 — Chop & Groove**
@@ -61,6 +58,11 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - _none yet_
 
 ## ✅ Done
+- [x] v0.3.0 Rolls & groove presets — listen-tested, merged (PR #1), tagged v0.3.0
+  - [x] Rolls ×2/×3/×4 per step
+  - [x] 8 groove presets (AMEN, 2-STEP, HALF, THINK, CHOP, GHOST, SPARSE, FILL)
+  - [x] Steady random: press the lit preset for a fresh take
+  - [x] Better drum guessing + DRUM keys to correct a slice by hand (after your first listen test) — listen-tested
 - [x] Brainstorm & design spec (approved 2026-12-14)
 - [x] Phase 0 implementation plan written (2026-12-14)
 - [x] Phase 0: project setup (Vite + TypeScript + React + Tone.js)
