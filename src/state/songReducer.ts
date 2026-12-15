@@ -1,4 +1,4 @@
-import { moveMarker, originalTempo, type BreakInfo, type ChopMode, type Slice } from '../model/breakInfo'
+import { moveMarker, originalTempo, type BreakInfo, type ChopMode, type Slice, type SliceKind } from '../model/breakInfo'
 import {
   emptyPattern,
   emptyStep,
@@ -22,6 +22,7 @@ export type SongAction =
   | { type: 'setChop'; chop: ChopMode; slices: Slice[] }
   | { type: 'setBreakBars'; bars: number }
   | { type: 'moveMarker'; boundary: number; time: number }
+  | { type: 'setSliceKind'; index: number; kind: SliceKind }
   | { type: 'setStep'; index: number; patch: Partial<Step> }
   | { type: 'clearStep'; index: number }
   | { type: 'setPattern'; id: PatternId }
@@ -69,6 +70,19 @@ export function applySongAction(s: Song, a: SongAction): Song {
     }
     case 'moveMarker':
       return { ...s, slices: moveMarker(s.slices, a.boundary, a.time) }
+    case 'setSliceKind': {
+      const old = s.slices[a.index]
+      if (!old || old.kind === a.kind) return s
+      const slices = s.slices.map((x, i) => (i === a.index ? { ...x, kind: a.kind } : x))
+      const brk = s.break
+      // a groove still exactly as first laid is laid again, so the new drum is heard at once
+      const refit = (p: Pattern): Pattern => {
+        if (!brk || !p.preset) return p
+        const was = fillGroove(p.preset, s.slices, p.bars, brk)
+        return JSON.stringify(was.steps) === JSON.stringify(p.steps) ? fillGroove(p.preset, slices, p.bars, brk) : p
+      }
+      return { ...mapPatterns(s, refit), slices }
+    }
     case 'setStep':
       return withCurrent(s, (p) => updateStep(p, a.index, a.patch))
     case 'clearStep':

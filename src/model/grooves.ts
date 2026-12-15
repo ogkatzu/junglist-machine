@@ -73,21 +73,25 @@ const firstOf = (slices: Slice[], kind: SliceKind): number | undefined => {
 
 /** The slice and volume a role plays, falling back to the nearest kind the break has. */
 function roleSlice(role: Role, slices: Slice[], rand?: () => number): { slice: number; volume: number } {
-  const own = slices.flatMap((s, i) => (s.kind === role ? [i] : []))
+  const kick = firstOf(slices, 'k') ?? 0
+  // the snare never borrows the kick's slice, so a badly guessed break still has two drums
+  const own = slices.flatMap((s, i) => (s.kind === role && !(role === 's' && i === kick && slices.length > 1) ? [i] : []))
   if (own.length) {
     const slice = rand ? own[Math.min(own.length - 1, Math.floor(rand() * own.length))] : own[0]
     return { slice, volume: VOLUME[role] }
   }
-  const kick = () => firstOf(slices, 'k') ?? 0
-  const notKick = slices.findIndex((s) => s.kind !== 'k')
-  const snare = () => firstOf(slices, 's') ?? (notKick < 0 ? 0 : notKick)
+  const other = (ok: (s: Slice) => boolean) => slices.findIndex((s, i) => i !== kick && ok(s))
+  const snare = () => {
+    for (const i of [other((s) => s.kind === 's'), other((s) => s.kind !== 'k'), other(() => true)]) if (i >= 0) return i
+    return 0
+  }
   switch (role) {
     case 'k':
-      return { slice: 0, volume: VOLUME.k }
+      return { slice: kick, volume: VOLUME.k }
     case 's':
       return { slice: snare(), volume: VOLUME.s }
     case 'c':
-      return { slice: kick(), volume: VOLUME.c }
+      return { slice: kick, volume: VOLUME.c }
     case 'g':
       return { slice: snare(), volume: GHOST_VOLUME }
     case 'h':

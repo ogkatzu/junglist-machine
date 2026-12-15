@@ -126,6 +126,33 @@ describe('songReducer', () => {
     expect(undone.present.patterns.A.steps[0].reverse).toBe(false)
     expect(songReducer(undone, { type: 'redo' }).present.patterns.A.steps[0].reverse).toBe(true)
   })
+
+  test("setting a slice's drum changes only that slice and can be undone", () => {
+    const h = songReducer(loaded(), { type: 'setSliceKind', index: 3, kind: 'k' })
+    expect(h.present.slices[3].kind).toBe('k')
+    expect(h.present.slices[2].kind).toBe('s')
+    expect(songReducer(h, { type: 'undo' }).present.slices[3].kind).toBe('s')
+  })
+
+  test('setting the drum a slice already has, or of a slice that does not exist, changes nothing', () => {
+    const h = loaded()
+    expect(songReducer(h, { type: 'setSliceKind', index: 99, kind: 'k' })).toBe(h)
+    expect(songReducer(h, { type: 'setSliceKind', index: 2, kind: 's' })).toBe(h)
+  })
+
+  test('an untouched groove first take is laid again with the new drum', () => {
+    // all slices guessed as snares: 2-STEP has no real kick
+    const h = songReducer(loaded(), { type: 'groove', id: 'two-step', seed: 1 })
+    const s = songReducer(h, { type: 'setSliceKind', index: 5, kind: 'k' }).present
+    expect(s.patterns.A.steps[0].slice).toBe(5)
+  })
+
+  test('an edited groove is left alone when a drum changes', () => {
+    let h = songReducer(loaded(), { type: 'groove', id: 'two-step', seed: 1 })
+    h = songReducer(h, { type: 'setStep', index: 0, patch: { slice: 9 } })
+    const s = songReducer(h, { type: 'setSliceKind', index: 5, kind: 'k' }).present
+    expect(s.patterns.A.steps[0].slice).toBe(9)
+  })
 })
 
 describe('groove presets', () => {

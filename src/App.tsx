@@ -84,7 +84,7 @@ function App() {
         ? slicesFromOnsets(detectOnsets(samples, buffer.sampleRate), song.break.durationSec)
         : chopEqual(song.break.durationSec, mode)
     setPickedSlice(null)
-    dispatch({ type: 'setChop', chop: mode, slices: kindsFor(spans, samples, buffer.sampleRate) })
+    dispatch({ type: 'setChop', chop: mode, slices: kindsFor(spans, samples, buffer.sampleRate, song.break.durationSec / (song.break.bars * 4)) })
   }
 
   /** Clicking a slice hears it, and puts it on the selected step if there is one. */

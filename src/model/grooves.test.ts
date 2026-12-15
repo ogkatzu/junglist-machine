@@ -81,13 +81,20 @@ test('fills every role even when kinds are missing', () => {
       if (g) expect(p.steps[i].slice, `${id} step ${i}`).not.toBeNull()
     })
   }
-  // no ghost or snare: ghost falls back to the snare fallback, which is slice 0
-  expect(fillGroove('two-step', kicksOnly, 2, brk).steps[23]).toMatchObject({ slice: 0, volume: 0.45 })
+  // no ghost or snare: ghost falls back to the snare fallback, the first slice the kick does not use
+  expect(fillGroove('two-step', kicksOnly, 2, brk).steps[23]).toMatchObject({ slice: 1, volume: 0.45 })
   // hats fall back to the first ghost
   const noHats = slicesOf(kindsOf('k s g'))
   expect(fillGroove('think', noHats, 2, brk).steps[2]).toMatchObject({ slice: 2, volume: 0.45 })
   // crash falls back to the first kick
   expect(fillGroove('sparse', slicesOf(kindsOf('s k')), 2, brk).steps[0].slice).toBe(1)
+})
+
+test('the snare never plays the kick slice when the break has more than one slice', () => {
+  for (const ks of ['s s s s', 'k k k', 'h h h', 'g s']) {
+    const p = fillGroove('two-step', slicesOf(kindsOf(ks)), 2, brk)
+    expect(p.steps[4].slice, ks).not.toBe(p.steps[0].slice)
+  }
 })
 
 test('a one-slice break fills every role with slice 0', () => {

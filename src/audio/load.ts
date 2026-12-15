@@ -1,5 +1,5 @@
 import { chopEqual, guessBars, originalTempo, type BreakInfo, type Slice } from '../model/breakInfo'
-import { classifySlice } from './analysis/classify'
+import { classifyBreak } from './analysis/classify'
 
 /** A load failure; the message is shown to the user as is. */
 export class BreakLoadError extends Error {}
@@ -41,18 +41,14 @@ export async function analyseBreak(buffer: AudioBuffer, name: string): Promise<{
   const bars = guessBars(durationSec)
   return {
     info: { name, durationSec, bars, originalTempo: originalTempo(durationSec, bars) },
-    slices: kindsFor(chopEqual(durationSec, 16), samples, buffer.sampleRate),
+    slices: kindsFor(chopEqual(durationSec, 16), samples, buffer.sampleRate, durationSec / (bars * 4)),
   }
 }
 
-/** Adds a drum kind to each span by listening to its start. */
-export function kindsFor(spans: Array<{ start: number; end: number }>, samples: Float32Array, sampleRate: number): Slice[] {
-  let peak = 0
-  for (const v of samples) peak = Math.max(peak, Math.abs(v))
-  return spans.map((s) => ({
-    ...s,
-    kind: classifySlice(samples.subarray(Math.floor(s.start * sampleRate), Math.floor(s.end * sampleRate)), sampleRate, peak),
-  }))
+/** Adds a drum kind to each span by listening to its start against the rest of the break. beatSec helps settle close calls. */
+export function kindsFor(spans: Array<{ start: number; end: number }>, samples: Float32Array, sampleRate: number, beatSec?: number): Slice[] {
+  const kinds = classifyBreak(spans, samples, sampleRate, beatSec)
+  return spans.map((s, i) => ({ ...s, kind: kinds[i] }))
 }
 
 /** "amen-brother_break.wav" → "AMEN BROTHER BREAK" */
