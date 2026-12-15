@@ -192,8 +192,8 @@ function App() {
             onHear={() => step && stepSlice && void engine.audition({ ...step, muted: false }, stepSlice)}
             onReset={() => {
               if (selected === null) return
-              const { pitch, volume, length, reverse } = emptyStep()
-              dispatch({ type: 'setStep', index: selected, patch: { pitch, volume, length, reverse } })
+              const { pitch, volume, length, reverse, roll } = emptyStep()
+              dispatch({ type: 'setStep', index: selected, patch: { pitch, volume, length, reverse, roll } })
             }}
           />
         </section>

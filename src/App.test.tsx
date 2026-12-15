@@ -103,3 +103,17 @@ test('while playing, a bar you pick stays in view', async () => {
   act(() => fake.onStep?.(4))
   expect(screen.getByRole('button', { name: 'Bar 2' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('RESET takes the roll off a step', async () => {
+  const user = userEvent.setup()
+  fake.decode.mockResolvedValueOnce(fakeAudioBuffer(new Float32Array(Math.round(7.03 * 44100))))
+  const { container } = render(<App />)
+  await user.upload(screen.getByLabelText('Choose a break file'), new File(['x'], 'amen.wav', { type: 'audio/wav' }))
+  await user.click(await screen.findByRole('button', { name: /^Step 1:/ }))
+  await user.click(screen.getByRole('button', { name: 'ROLL' }))
+  await user.click(screen.getByRole('button', { name: 'ROLL' }))
+  const firstTags = () => [...container.querySelectorAll('.steps .step')][0].querySelectorAll('em')
+  expect([...firstTags()].map((e) => e.textContent)).toEqual(['×3'])
+  await user.click(screen.getByRole('button', { name: 'RESET' }))
+  expect(firstTags()).toHaveLength(0)
+})

@@ -1,5 +1,5 @@
 import type { Slice } from '../../model/breakInfo'
-import type { Step } from '../../model/pattern'
+import type { Roll, Step } from '../../model/pattern'
 import { Fader } from './Fader'
 import { Key } from './Key'
 import { KIND_WORD, stepName } from './labels'
@@ -9,8 +9,9 @@ const two = (n: number) => String(n).padStart(2, '0')
 const signed = (v: number) => (v > 0 ? `+${v}` : String(v))
 const percent = (v: number) => String(Math.round(v))
 const noop = () => {}
+const nextRoll = (r: Roll): Roll => ((r % 4) + 1) as Roll
 
-/** Tweaks for the selected step: pitch, volume, length, backwards, hear, reset. */
+/** Tweaks for the selected step: pitch, volume, length, backwards, roll, hear, reset. */
 export function SlicePanel({
   step,
   stepIndex,
@@ -29,6 +30,7 @@ export function SlicePanel({
   onReset(): void
 }) {
   const off = step === null || stepIndex === null
+  const roll = step?.roll ?? 1
   const title = off
     ? 'PICK A STEP'
     : slice && sliceIndex !== null
@@ -50,6 +52,7 @@ export function SlicePanel({
         <Fader label="LENGTH" value={Math.round((step?.length ?? 1) * 100)} min={10} max={100} step={1} display={percent} onChange={noop} onCommit={(v) => onPatch({ length: v / 100 })} disabled={off} />
         <div className="sidekeys">
           <Key under="BACKWARDS" ariaLabel="BACKWARDS" lamp={step?.reverse ?? false} pressed={step?.reverse ?? false} disabled={off} onPress={() => onPatch({ reverse: !step?.reverse })} />
+          <Key under={`ROLL ×${roll}`} ariaLabel="ROLL" lamp={roll > 1} pressed={roll > 1} disabled={off} onPress={() => onPatch({ roll: nextRoll(roll) })} />
           <Key label="HEAR" variant="go" disabled={off || !slice} onPress={onHear} />
           <Key under="RESET" ariaLabel="RESET" variant="dark" disabled={off} onPress={onReset} />
         </div>

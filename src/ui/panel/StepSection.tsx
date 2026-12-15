@@ -12,6 +12,7 @@ const LEGEND = [
 ] as const
 
 const tweakTag = (st: Step) => (st.reverse ? 'REV' : st.pitch !== 0 ? (st.pitch > 0 ? `+${st.pitch}` : String(st.pitch)) : null)
+const rollTag = (st: Step) => ((st.roll ?? 1) > 1 ? `×${st.roll}` : null)
 
 /** Start/stop, the overview lane, 16 step keys for the bar in view, beat brackets and bar keys. */
 export function StepSection({
@@ -76,6 +77,7 @@ export function StepSection({
             const i = first + k
             const kind = kindOf(st)
             const tag = tweakTag(st)
+            const roll = rollTag(st)
             const cls = ['step', i === selected && 'sel', st.muted && 'mute'].filter(Boolean).join(' ')
             const what = st.slice === null || !kind ? 'empty' : `slice ${two(st.slice + 1)}, ${KIND_WORD[kind].toLowerCase()}${st.muted ? ', muted' : ''}`
             return (
@@ -85,6 +87,7 @@ export function StepSection({
                   {kind && <Picto kind={kind} size={12} />}
                   <b>{st.slice === null || !hasBreak ? '--' : two(st.slice + 1)}</b>
                   {tag && <em>{tag}</em>}
+                  {roll && <em>{roll}</em>}
                 </div>
                 <button
                   type="button"
