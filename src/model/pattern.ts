@@ -4,6 +4,8 @@ export const STEPS_PER_BAR = 16
 export type PatternId = 'A' | 'B' | 'C'
 export type PatternBars = 1 | 2 | 4
 export type Roll = 1 | 2 | 3 | 4
+/** The groove presets (see grooves.ts). Declared here so a pattern can remember which one it came from. */
+export type GrooveId = 'amen' | 'two-step' | 'half' | 'think' | 'chop' | 'ghost' | 'sparse' | 'fill'
 
 export interface Step {
   /** index into song.slices, or null for silence */
@@ -24,6 +26,8 @@ export interface Pattern {
   bars: PatternBars
   /** bars * 16 steps */
   steps: Step[]
+  /** the groove preset this pattern last came from; lights its key */
+  preset?: GrooveId
 }
 
 export function emptyStep(): Step {
