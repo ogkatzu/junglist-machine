@@ -86,7 +86,7 @@ export function StepSection({
                 <div className="tagd" aria-hidden="true">
                   {kind && <Picto kind={kind} size={12} />}
                   <b>{st.slice === null || !hasBreak ? '--' : two(st.slice + 1)}</b>
-                  {(tag || roll) && (
+                  {hasBreak && (tag || roll) && (
                     <span className="tags">
                       {tag && <em>{tag}</em>}
                       {roll && <em>{roll}</em>}

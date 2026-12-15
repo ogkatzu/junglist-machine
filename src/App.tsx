@@ -17,7 +17,8 @@ import { TransportRow } from './ui/panel/TransportRow'
 import { useKeyboard } from './ui/panel/useKeyboard'
 import { WaveWindow } from './ui/panel/Waveform'
 
-const breakKey = (b: BreakInfo) => `${b.name}|${b.durationSec}`
+const breakKey = (b: BreakInfo) => b.id ?? `${b.name}|${b.durationSec}`
+const ERROR_SHOWN_MS = 8000
 
 /** Fits the 1440×900 panel into smaller windows. */
 function usePanelZoom(): number {
@@ -48,6 +49,8 @@ function App() {
 
   const buffer = song.break ? (buffers.get(breakKey(song.break)) ?? null) : null
   const samples = useMemo(() => (buffer ? mono(buffer) : null), [buffer])
+  // a slice picked before an undo or a re-chop may be gone
+  const picked = pickedSlice !== null && pickedSlice < song.slices.length ? pickedSlice : null
   const pattern = song.patterns[song.current]
   const selected = selectedStep !== null && selectedStep < pattern.steps.length ? selectedStep : null
   const step = selected !== null ? pattern.steps[selected] : null
@@ -62,8 +65,14 @@ function App() {
   useEffect(() => engine.setSong(song), [engine, song])
   useEffect(() => engine.setBreak(buffer), [engine, buffer])
   useEffect(() => engine.onStep(setPlayingStep), [engine])
+  useEffect(() => {
+    if (!error) return
+    const t = setTimeout(() => setError(null), ERROR_SHOWN_MS)
+    return () => clearTimeout(t)
+  }, [error])
 
   async function loadFile(file: File) {
+    setError(null)
     try {
       const decoded = await decodeBreakFile(file, (bytes) => engine.decode(bytes))
       const { info, slices } = await analyseBreak(decoded, breakNameFromFile(file.name))
@@ -154,6 +163,7 @@ function App() {
             breakName={song.break?.name ?? null}
             onLoadFile={(f) => void loadFile(f)}
             onEject={() => {
+              setError(null)
               setSelectedStep(null)
               dispatch({ type: 'ejectBreak' })
             }}
@@ -169,10 +179,11 @@ function App() {
                 )}
                 <WaveWindow
                   buffer={buffer}
+                  samples={samples!}
                   info={song.break}
                   slices={song.slices}
                   chop={song.chop}
-                  selectedSlice={step ? step.slice : pickedSlice}
+                  selectedSlice={step ? step.slice : picked}
                   playheadSec={playingSlice != null ? (song.slices[playingSlice]?.start ?? null) : null}
                   onPickSlice={pickSlice}
                   onMoveMarker={(boundary, time) => dispatch({ type: 'moveMarker', boundary, time })}

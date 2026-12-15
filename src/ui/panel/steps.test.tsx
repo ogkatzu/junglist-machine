@@ -78,6 +78,12 @@ describe('StepSection', () => {
     expect(screen.getAllByRole('button', { name: /^Step / })[0]).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test('no REV, pitch or roll tags while no break is loaded', () => {
+    const pattern = updateStep(emptyPattern(2), 1, { slice: 1, roll: 2, reverse: true, pitch: 3 })
+    const { container } = steps({ pattern, hasBreak: false })
+    expect(container.querySelectorAll('.steps em')).toHaveLength(0)
+  })
+
   test('with no break the step keys are off', () => {
     steps({ hasBreak: false })
     screen.getAllByRole('button', { name: /^Step / }).forEach((b) => expect(b).toBeDisabled())
