@@ -2,8 +2,10 @@ import { renderHook, act } from '@testing-library/react'
 import { chopEqual, type Slice } from '../model/breakInfo'
 import { createSong } from '../model/song'
 import { originalOrderPattern } from '../model/pattern'
+import { dealGroove } from '../model/grooves'
+import { mulberry32 } from '../model/vary'
 import { initHistory, push, redo, undo } from './history'
-import { songReducer } from './songReducer'
+import { applySongAction, songReducer } from './songReducer'
 import { useSong } from './useSong'
 
 describe('history', () => {
@@ -123,6 +125,71 @@ describe('songReducer', () => {
     const undone = songReducer(edited, { type: 'undo' })
     expect(undone.present.patterns.A.steps[0].reverse).toBe(false)
     expect(songReducer(undone, { type: 'redo' }).present.patterns.A.steps[0].reverse).toBe(true)
+  })
+})
+
+describe('groove presets', () => {
+  const KINDS = 'k k s g h g s k k s g h g s k c'.split(' ') as Slice['kind'][]
+  const mixed = () => {
+    const slices: Slice[] = chopEqual(7.03, 16).map((s, i) => ({ ...s, kind: KINDS[i] }))
+    return { type: 'loadBreak' as const, info: { name: 'AMEN', durationSec: 7.03, bars: 4, originalTempo: 136.6 }, slices }
+  }
+  const loaded = () => songReducer(initHistory(createSong()), mixed())
+
+  test('a groove writes the preset into the current pattern', () => {
+    const s = songReducer(loaded(), { type: 'groove', id: 'two-step', seed: 1 }).present
+    expect(s.patterns.A.preset).toBe('two-step')
+    expect(s.slices[s.patterns.A.steps[4].slice!].kind).toBe('s')
+  })
+
+  test('pressing the same groove again deals a take', () => {
+    const h = songReducer(loaded(), { type: 'groove', id: 'two-step', seed: 1 })
+    const s = songReducer(h, { type: 'groove', id: 'two-step', seed: 7 }).present
+    expect(s.patterns.A).toEqual(dealGroove('two-step', s.slices, 2, s.break!, mulberry32(7)))
+    expect(s.patterns.A.preset).toBe('two-step')
+  })
+
+  test('a groove is one undo step and undo restores the lamp', () => {
+    const before = loaded()
+    const first = songReducer(before, { type: 'groove', id: 'two-step', seed: 1 })
+    const dealt = songReducer(first, { type: 'groove', id: 'two-step', seed: 3 })
+    expect(undo(dealt).present.patterns.A).toEqual(first.present.patterns.A)
+    expect(undo(dealt).present.patterns.A.preset).toBe('two-step')
+    expect(undo(undo(dealt)).present.patterns.A).toEqual(before.present.patterns.A)
+    expect(undo(undo(dealt)).present.patterns.A.preset).toBeUndefined()
+  })
+
+  test('a groove without a break does nothing', () => {
+    const s = createSong()
+    expect(applySongAction(s, { type: 'groove', id: 'half', seed: 1 })).toBe(s)
+  })
+
+  test('a groove after re-chopping only uses existing slices', () => {
+    const eight = chopEqual(7.03, 8).map((s, i) => ({ ...s, kind: KINDS[i] }))
+    const h = songReducer(loaded(), { type: 'setChop', chop: 8, slices: eight })
+    for (const id of ['chop', 'think', 'amen'] as const) {
+      const s = songReducer(h, { type: 'groove', id, seed: 5 }).present
+      expect(s.patterns.A.steps.every((st) => st.slice === null || st.slice < 8)).toBe(true)
+    }
+  })
+
+  test('a groove keeps the pattern length', () => {
+    const h = songReducer(loaded(), { type: 'setBars', bars: 4 })
+    expect(songReducer(h, { type: 'groove', id: 'half', seed: 1 }).present.patterns.A.steps).toHaveLength(64)
+  })
+
+  test('a groove only touches the current pattern', () => {
+    const h = loaded()
+    const s = songReducer(h, { type: 'groove', id: 'ghost', seed: 1 }).present
+    expect(s.patterns.B).toBe(h.present.patterns.B)
+  })
+
+  test('the lamp survives re-chopping, bar changes and vary', () => {
+    let h = songReducer(loaded(), { type: 'groove', id: 'fill', seed: 1 })
+    h = songReducer(h, { type: 'setChop', chop: 8, slices: chopEqual(7.03, 8).map((s, i) => ({ ...s, kind: KINDS[i] })) })
+    h = songReducer(h, { type: 'setBars', bars: 4 })
+    h = songReducer(h, { type: 'vary', seed: 2 })
+    expect(h.present.patterns.A.preset).toBe('fill')
   })
 })
 

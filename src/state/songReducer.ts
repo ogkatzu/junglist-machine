@@ -14,6 +14,7 @@ import {
 import { clampTempo, type Song } from '../model/song'
 import { mulberry32, vary } from '../model/vary'
 import { push, redo, undo, type History } from './history'
+import { dealGroove, fillGroove, type GrooveId } from '../model/grooves'
 
 export type SongAction =
   | { type: 'loadBreak'; info: BreakInfo; slices: Slice[] }
@@ -26,6 +27,7 @@ export type SongAction =
   | { type: 'setPattern'; id: PatternId }
   | { type: 'setBars'; bars: PatternBars }
   | { type: 'vary'; seed: number }
+  | { type: 'groove'; id: GrooveId; seed: number }
   | { type: 'setTempo'; bpm: number }
   | { type: 'setSwing'; swing: number }
   | { type: 'undo' }
@@ -77,6 +79,14 @@ export function applySongAction(s: Song, a: SongAction): Song {
       return withCurrent(s, (p) => (p.bars === a.bars ? p : setPatternBars(p, a.bars)))
     case 'vary':
       return withCurrent(s, (p) => vary(p, s.slices, mulberry32(a.seed)))
+    case 'groove': {
+      const brk = s.break
+      if (!brk) return s
+      // the lit preset deals a fresh take; any other starts from its first take
+      return withCurrent(s, (p) =>
+        p.preset === a.id ? dealGroove(a.id, s.slices, p.bars, brk, mulberry32(a.seed)) : fillGroove(a.id, s.slices, p.bars, brk),
+      )
+    }
     case 'setTempo': {
       const tempo = clampTempo(a.bpm)
       return tempo === s.tempo ? s : { ...s, tempo }

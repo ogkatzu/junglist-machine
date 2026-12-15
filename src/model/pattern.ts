@@ -60,7 +60,7 @@ export function originalOrderPattern(
 export function setPatternBars(p: Pattern, bars: PatternBars): Pattern {
   const total = bars * STEPS_PER_BAR
   const steps = Array.from({ length: total }, (_, i) => ({ ...p.steps[i % p.steps.length] }))
-  return { bars, steps }
+  return { ...p, bars, steps }
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
