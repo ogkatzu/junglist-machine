@@ -39,3 +39,19 @@ export function planHit(
     gain: step.volume,
   }
 }
+
+const ROLL_FADE = 0.85
+
+/**
+ * One step's hit repeated roll times, evenly across the step. Each repeat is a little
+ * quieter and lasts at most one gap, so a fast roll buzzes instead of smearing.
+ */
+export function rollHits(hit: Hit, stepSec: number, roll: number): { delay: number; hit: Hit }[] {
+  if (roll <= 1) return [{ delay: 0, hit }]
+  const gap = stepSec / roll
+  const duration = Math.min(hit.duration, gap * hit.rate)
+  return Array.from({ length: roll }, (_, i) => ({
+    delay: i * gap,
+    hit: { ...hit, duration, gain: hit.gain * ROLL_FADE ** i },
+  }))
+}

@@ -19,7 +19,8 @@ const PITCHES = [-5, -2, 2, 5]
 
 const pick = <T,>(xs: T[], rand: () => number): T => xs[Math.min(xs.length - 1, Math.floor(rand() * xs.length))]
 
-function isProtected(i: number, step: Step, slices: Slice[]): boolean {
+/** Bar downbeats and kicks on the beat: the steps that keep a groove's footing. */
+export function isProtected(i: number, step: Step, slices: Slice[]): boolean {
   if (i % STEPS_PER_BAR === 0) return true
   return i % 4 === 0 && step.slice !== null && slices[step.slice]?.kind === 'k'
 }

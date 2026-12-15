@@ -1,4 +1,4 @@
-import { moveMarker, originalTempo, type BreakInfo, type ChopMode, type Slice } from '../model/breakInfo'
+import { moveMarker, originalTempo, type BreakInfo, type ChopMode, type Slice, type SliceKind } from '../model/breakInfo'
 import {
   emptyPattern,
   emptyStep,
@@ -14,6 +14,7 @@ import {
 import { clampTempo, type Song } from '../model/song'
 import { mulberry32, vary } from '../model/vary'
 import { push, redo, undo, type History } from './history'
+import { dealGroove, fillGroove, type GrooveId } from '../model/grooves'
 
 export type SongAction =
   | { type: 'loadBreak'; info: BreakInfo; slices: Slice[] }
@@ -21,11 +22,13 @@ export type SongAction =
   | { type: 'setChop'; chop: ChopMode; slices: Slice[] }
   | { type: 'setBreakBars'; bars: number }
   | { type: 'moveMarker'; boundary: number; time: number }
+  | { type: 'setSliceKind'; index: number; kind: SliceKind }
   | { type: 'setStep'; index: number; patch: Partial<Step> }
   | { type: 'clearStep'; index: number }
   | { type: 'setPattern'; id: PatternId }
   | { type: 'setBars'; bars: PatternBars }
   | { type: 'vary'; seed: number }
+  | { type: 'groove'; id: GrooveId; seed: number }
   | { type: 'setTempo'; bpm: number }
   | { type: 'setSwing'; swing: number }
   | { type: 'undo' }
@@ -61,12 +64,25 @@ export function applySongAction(s: Song, a: SongAction): Song {
       // the break-in-order groove was laid out for the old guess: refit it, unless it has been edited
       const starts = s.slices.map((x) => x.start)
       const A = s.patterns.A
-      const untouched = JSON.stringify(A) === JSON.stringify(originalOrderPattern(A.bars, starts, s.break.durationSec, s.break.bars))
+      const untouched = JSON.stringify(A.steps) === JSON.stringify(originalOrderPattern(A.bars, starts, s.break.durationSec, s.break.bars).steps)
       if (!untouched) return next
-      return { ...next, patterns: { ...s.patterns, A: originalOrderPattern(A.bars, starts, s.break.durationSec, a.bars) } }
+      return { ...next, patterns: { ...s.patterns, A: { ...A, steps: originalOrderPattern(A.bars, starts, s.break.durationSec, a.bars).steps } } }
     }
     case 'moveMarker':
       return { ...s, slices: moveMarker(s.slices, a.boundary, a.time) }
+    case 'setSliceKind': {
+      const old = s.slices[a.index]
+      if (!old || old.kind === a.kind) return s
+      const slices = s.slices.map((x, i) => (i === a.index ? { ...x, kind: a.kind } : x))
+      const brk = s.break
+      // a groove still exactly as first laid is laid again, so the new drum is heard at once
+      const refit = (p: Pattern): Pattern => {
+        if (!brk || !p.preset) return p
+        const was = fillGroove(p.preset, s.slices, p.bars, brk)
+        return JSON.stringify(was.steps) === JSON.stringify(p.steps) ? fillGroove(p.preset, slices, p.bars, brk) : p
+      }
+      return { ...mapPatterns(s, refit), slices }
+    }
     case 'setStep':
       return withCurrent(s, (p) => updateStep(p, a.index, a.patch))
     case 'clearStep':
@@ -77,6 +93,14 @@ export function applySongAction(s: Song, a: SongAction): Song {
       return withCurrent(s, (p) => (p.bars === a.bars ? p : setPatternBars(p, a.bars)))
     case 'vary':
       return withCurrent(s, (p) => vary(p, s.slices, mulberry32(a.seed)))
+    case 'groove': {
+      const brk = s.break
+      if (!brk) return s
+      // the lit preset deals a fresh take; any other starts from its first take
+      return withCurrent(s, (p) =>
+        p.preset === a.id ? dealGroove(a.id, s.slices, p.bars, brk, mulberry32(a.seed)) : fillGroove(a.id, s.slices, p.bars, brk),
+      )
+    }
     case 'setTempo': {
       const tempo = clampTempo(a.bpm)
       return tempo === s.tempo ? s : { ...s, tempo }

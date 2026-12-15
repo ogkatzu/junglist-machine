@@ -10,6 +10,7 @@ import { Chassis } from './ui/panel/Chassis'
 import { EmptyWindow } from './ui/panel/EmptyWindow'
 import { Header } from './ui/panel/Header'
 import { PictoDefs } from './ui/panel/Picto'
+import { GroovePanel } from './ui/panel/GroovePanel'
 import { SlicePanel } from './ui/panel/SlicePanel'
 import { StepSection } from './ui/panel/StepSection'
 import { TransportRow } from './ui/panel/TransportRow'
@@ -83,7 +84,7 @@ function App() {
         ? slicesFromOnsets(detectOnsets(samples, buffer.sampleRate), song.break.durationSec)
         : chopEqual(song.break.durationSec, mode)
     setPickedSlice(null)
-    dispatch({ type: 'setChop', chop: mode, slices: kindsFor(spans, samples, buffer.sampleRate) })
+    dispatch({ type: 'setChop', chop: mode, slices: kindsFor(spans, samples, buffer.sampleRate, song.break.durationSec / (song.break.bars * 4)) })
   }
 
   /** Clicking a slice hears it, and puts it on the selected step if there is one. */
@@ -177,6 +178,7 @@ function App() {
                   onMoveMarker={(boundary, time) => dispatch({ type: 'moveMarker', boundary, time })}
                   onChop={chop}
                   onSetBreakBars={(bars) => dispatch({ type: 'setBreakBars', bars })}
+                  onSetKind={(index, kind) => dispatch({ type: 'setSliceKind', index, kind })}
                 />
               </>
             ) : (
@@ -192,12 +194,14 @@ function App() {
             onHear={() => step && stepSlice && void engine.audition({ ...step, muted: false }, stepSlice)}
             onReset={() => {
               if (selected === null) return
-              const { pitch, volume, length, reverse } = emptyStep()
-              dispatch({ type: 'setStep', index: selected, patch: { pitch, volume, length, reverse } })
+              const { pitch, volume, length, reverse, roll } = emptyStep()
+              dispatch({ type: 'setStep', index: selected, patch: { pitch, volume, length, reverse, roll } })
             }}
           />
         </section>
-        <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} dispatch={dispatch} />
+        <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} dispatch={dispatch}>
+          <GroovePanel current={pattern.preset ?? null} disabled={song.break === null} onPick={(id) => dispatch({ type: 'groove', id, seed: Date.now() })} />
+        </TransportRow>
         <StepSection
           pattern={pattern}
           slices={song.slices}

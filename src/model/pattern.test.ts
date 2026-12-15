@@ -6,6 +6,7 @@ import {
   remapPattern,
   setPatternBars,
   updateStep,
+  type Roll,
 } from './pattern'
 
 const starts = chopEqual(7.03, 16).map((s) => s.start)
@@ -72,6 +73,13 @@ describe('emptyPattern', () => {
     const p = emptyPattern()
     expect(p.bars).toBe(2)
     expect(p.steps).toHaveLength(32)
-    expect(emptyStep()).toEqual({ slice: null, pitch: 0, volume: 0.9, length: 1, reverse: false, muted: false })
+    expect(emptyStep()).toEqual({ slice: null, pitch: 0, volume: 0.9, length: 1, reverse: false, muted: false, roll: 1 })
   })
+})
+
+test('updateStep clamps roll to a whole number from 1 to 4', () => {
+  const p = emptyPattern(1)
+  expect(updateStep(p, 0, { roll: 7 as Roll }).steps[0].roll).toBe(4)
+  expect(updateStep(p, 0, { roll: 0 as Roll }).steps[0].roll).toBe(1)
+  expect(updateStep(p, 0, { roll: 2.6 as Roll }).steps[0].roll).toBe(3)
 })

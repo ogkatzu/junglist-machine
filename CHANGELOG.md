@@ -6,6 +6,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15 — Rolls & Groove Presets
+
+### Added
+- Rolls: any step can repeat its hit ×2, ×3 or ×4 inside the step, for quick snare buzzes and fills. ROLL key in the SLICE panel; a rolling step shows its ×N on the step key. Each repeat is a little quieter.
+- Groove presets: eight starting grooves built from your break's own kicks, snares, ghosts, hats and crashes — AMEN, 2-STEP, HALF, THINK, CHOP, GHOST, SPARSE, FILL. Picking one writes the current pattern.
+- Steady random: press the lit groove again for a fresh take. Kicks, snares and crashes stay where the groove puts them; which slices play, the ghost notes and an occasional roll change.
+- Every groove and every fresh take is one undo step.
+- DRUM keys (KICK, SNARE, HAT, GHOST, CRASH) under the waveform: pick a slice to see which drum it's heard as, and press a key to correct it. The grooves use your choice; a groove you haven't edited is laid again at once.
+- Each slice shows its drum as a small mark under the waveform, and the read line names it (SLICE 03 / 16 · SNARE).
+
+### Changed
+- The SLICE panel's keys sit in two columns to make room for ROLL.
+- Better drum guessing: each hit is judged against the rest of the break by what jumps when it starts (bass, body, top), so a cymbal ringing through the break no longer turns every hit into a snare. Where the hit falls in the beat settles close calls.
+
+### Fixed
+- A groove no longer plays the kick's slice for its snares when the break's drums were guessed badly.
+
 ## [0.2.0] - 2026-12-15 — Chop & Groove
 
 ### Added
@@ -33,6 +50,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Audio engine with play, stop and tempo (Space starts and stops).
 - Metronome click at 170 BPM.
 
-[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ogkatzu/junglist-machine/releases/tag/v0.1.0

@@ -51,6 +51,23 @@ describe('StepSection', () => {
     expect(container.querySelectorAll('.steps .lamp.lit')).toHaveLength(1)
   })
 
+  test('a rolling step shows its roll next to its other tweaks', () => {
+    const pattern = updateStep(updateStep(emptyPattern(2), 0, { slice: 0, roll: 3 }), 1, { slice: 1, roll: 2, reverse: true })
+    const { container } = steps({ pattern })
+    const tags = [...container.querySelectorAll('.steps .step')].map((el) => [...el.querySelectorAll('em')].map((e) => e.textContent))
+    expect(tags[0]).toEqual(['×3'])
+    expect(tags[1]).toEqual(['REV', '×2'])
+    expect(tags[2]).toEqual([])
+  })
+
+  test('a step with two tags keeps them side by side in one badge', () => {
+    const pattern = updateStep(emptyPattern(2), 1, { slice: 1, roll: 2, reverse: true })
+    const { container } = steps({ pattern })
+    const ems = [...container.querySelectorAll('.steps .step')][1].querySelectorAll('em')
+    expect(ems[0].parentElement).toBe(ems[1].parentElement)
+    expect(ems[0].parentElement).toHaveClass('tags')
+  })
+
   test('a muted step is marked muted', () => {
     const { container } = steps()
     expect(container.querySelectorAll('.steps .step')[4]).toHaveClass('mute')

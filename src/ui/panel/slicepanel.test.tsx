@@ -64,6 +64,24 @@ describe('SlicePanel', () => {
     expect(onHear).toHaveBeenCalled()
   })
 
+  test('ROLL cycles the roll and shows it', async () => {
+    const onPatch = vi.fn()
+    const view = render(
+      <SlicePanel step={{ ...emptyStep(), slice: 2, roll: 4 }} stepIndex={2} slice={slice} sliceIndex={2} onPatch={onPatch} onHear={vi.fn()} onReset={vi.fn()} />,
+    )
+    expect(screen.getByText('ROLL ×4')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'ROLL' }))
+    expect(onPatch).toHaveBeenLastCalledWith({ roll: 1 })
+    view.rerender(<SlicePanel step={{ ...emptyStep(), slice: 2 }} stepIndex={2} slice={slice} sliceIndex={2} onPatch={onPatch} onHear={vi.fn()} onReset={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'ROLL' }))
+    expect(onPatch).toHaveBeenLastCalledWith({ roll: 2 })
+  })
+
+  test('ROLL is off with no step picked', () => {
+    render(<SlicePanel step={null} stepIndex={null} slice={null} sliceIndex={null} onPatch={vi.fn()} onHear={vi.fn()} onReset={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'ROLL' })).toBeDisabled()
+  })
+
   test('volume commits as a fraction', () => {
     const onPatch = vi.fn()
     render(<SlicePanel step={{ ...emptyStep(), slice: 2 }} stepIndex={2} slice={slice} sliceIndex={2} onPatch={onPatch} onHear={vi.fn()} onReset={vi.fn()} />)
