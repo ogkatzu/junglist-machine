@@ -60,6 +60,14 @@ describe('StepSection', () => {
     expect(tags[2]).toEqual([])
   })
 
+  test('a step with two tags keeps them side by side in one badge', () => {
+    const pattern = updateStep(emptyPattern(2), 1, { slice: 1, roll: 2, reverse: true })
+    const { container } = steps({ pattern })
+    const ems = [...container.querySelectorAll('.steps .step')][1].querySelectorAll('em')
+    expect(ems[0].parentElement).toBe(ems[1].parentElement)
+    expect(ems[0].parentElement).toHaveClass('tags')
+  })
+
   test('a muted step is marked muted', () => {
     const { container } = steps()
     expect(container.querySelectorAll('.steps .step')[4]).toHaveClass('mute')

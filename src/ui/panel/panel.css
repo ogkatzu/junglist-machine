@@ -116,7 +116,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .rowB{display:flex;gap:34px;align-items:flex-start}
 .grp{display:flex;flex-direction:column;gap:8px}
 .grp .keys{display:flex;gap:10px;align-items:flex-end}
-.grooves .gkeys{display:grid;grid-template-columns:repeat(4,76px);gap:8px 8px}
+.grooves .gkeys{display:grid;grid-template-columns:repeat(4,72px);gap:8px 8px}
 .grooves .key{width:100%}.grooves .key .cap{min-width:0;height:24px;padding:0 4px;font-size:8px;letter-spacing:.08em}
 .tempo{display:flex;gap:12px;align-items:center}
 .stage .cap{min-width:0;padding:0 9px;height:26px;font-size:8px}
@@ -134,7 +134,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .step{display:flex;flex-direction:column;align-items:center;gap:6px}
 .tagd{width:100%;height:24px;background:#000;box-shadow:inset 1px 1px 0 #000,1px 1px 0 var(--chassis-hi);display:flex;align-items:center;justify-content:center;gap:5px;color:#e9e0f0;position:relative}
 .tagd b{font:500 13px 'IBM Plex Mono',monospace}
-.tagd em{position:absolute;top:-9px;right:-2px;font:500 8px 'IBM Plex Mono',monospace;font-style:normal;background:var(--strip);padding:0 3px;color:#fff}
+.tagd .tags{position:absolute;top:-9px;right:-2px;display:flex;gap:2px}
+.tagd em{font:500 8px 'IBM Plex Mono',monospace;font-style:normal;background:var(--strip);padding:0 3px;color:#fff}
 .step .key{width:100%}.step .key .cap{min-width:0;height:70px}
 .step.sel .cap{background:linear-gradient(var(--cap-sel-hi),var(--cap-sel) 40%,var(--cap-sel-lo));box-shadow:inset 2px 2px 0 var(--cap-sel-hi),inset -2px -2px 0 var(--cap-sel-lo),0 4px 0 #0a1050}
 .step.sel .tagd{color:#fff;background:var(--cap-sel)}

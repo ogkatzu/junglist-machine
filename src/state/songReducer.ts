@@ -63,9 +63,9 @@ export function applySongAction(s: Song, a: SongAction): Song {
       // the break-in-order groove was laid out for the old guess: refit it, unless it has been edited
       const starts = s.slices.map((x) => x.start)
       const A = s.patterns.A
-      const untouched = JSON.stringify(A) === JSON.stringify(originalOrderPattern(A.bars, starts, s.break.durationSec, s.break.bars))
+      const untouched = JSON.stringify(A.steps) === JSON.stringify(originalOrderPattern(A.bars, starts, s.break.durationSec, s.break.bars).steps)
       if (!untouched) return next
-      return { ...next, patterns: { ...s.patterns, A: originalOrderPattern(A.bars, starts, s.break.durationSec, a.bars) } }
+      return { ...next, patterns: { ...s.patterns, A: { ...A, steps: originalOrderPattern(A.bars, starts, s.break.durationSec, a.bars).steps } } }
     }
     case 'moveMarker':
       return { ...s, slices: moveMarker(s.slices, a.boundary, a.time) }

@@ -178,6 +178,14 @@ describe('groove presets', () => {
     expect(songReducer(h, { type: 'groove', id: 'half', seed: 1 }).present.patterns.A.steps).toHaveLength(64)
   })
 
+  test('correcting the break length refits an untouched AMEN groove', () => {
+    const h = songReducer(loaded(), { type: 'groove', id: 'amen', seed: 1 })
+    const s = songReducer(h, { type: 'setBreakBars', bars: 2 }).present
+    const starts = s.slices.map((x) => x.start)
+    expect(s.patterns.A.steps).toEqual(originalOrderPattern(2, starts, 7.03, 2).steps)
+    expect(s.patterns.A.preset).toBe('amen')
+  })
+
   test('a groove only touches the current pattern', () => {
     const h = loaded()
     const s = songReducer(h, { type: 'groove', id: 'ghost', seed: 1 }).present

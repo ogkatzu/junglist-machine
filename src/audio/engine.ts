@@ -91,9 +91,9 @@ export function createToneEngine(): AudioEngine {
     voice = null
   }
 
-  /** Plays a step's hit, repeated across the step when it rolls; each repeat chokes the last. */
-  function playRoll(hit: Hit, at: number, tempo: number, roll = 1) {
-    for (const r of rollHits(hit, stepDuration(tempo), roll)) {
+  /** Plays a step's hit, repeated across spanSec when it rolls; each repeat chokes the last. */
+  function playRoll(hit: Hit, at: number, spanSec: number, roll = 1) {
+    for (const r of rollHits(hit, spanSec, roll)) {
       choke(at + r.delay)
       voice = sound(r.hit, at + r.delay)
     }
@@ -113,7 +113,8 @@ export function createToneEngine(): AudioEngine {
         Tone.getDraw().schedule(() => emit(index), at)
         const hit = planHit(step, step.slice === null ? undefined : s.slices[step.slice], s.break.durationSec, s.tempo, s.break.originalTempo)
         if (!hit) return
-        playRoll(hit, at, s.tempo, step.roll)
+        // a swung step starts late, so its roll fits in what is left of the step
+        playRoll(hit, at, stepDuration(s.tempo) - (at - time), step.roll)
       },
       '16n',
       0,
@@ -196,7 +197,7 @@ export function createToneEngine(): AudioEngine {
       if (!s || !s.break || !forward) return
       const hit = planHit(step, slice, s.break.durationSec, s.tempo, s.break.originalTempo)
       if (!hit) return
-      playRoll(hit, Tone.now(), s.tempo, step.roll)
+      playRoll(hit, Tone.now(), stepDuration(s.tempo), step.roll)
     },
     decode(bytes) {
       return Tone.getContext().decodeAudioData(bytes)

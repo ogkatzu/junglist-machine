@@ -244,6 +244,21 @@ describe('break sequencer', () => {
     expect(t + dur).toBeLessThanOrEqual(1 + step + 1e-9)
   })
 
+  test('a roll on a swung off-beat step finishes before the next step', async () => {
+    const engine = await playingSequencer()
+    let s = applySongAction(amenSong(), { type: 'setSwing', swing: 0.3 })
+    s = applySongAction(s, { type: 'setStep', index: 1, patch: { roll: 4 } })
+    engine.setSong(s)
+    const tick = scheduledClick()
+    const step = stepDuration(170)
+    tick(1)
+    fake.sources.length = 0
+    tick(1 + step)
+    expect(fake.sources).toHaveLength(4)
+    const last = fake.sources[3].start.mock.calls[0] as number[]
+    expect(last[0] + last[2]).toBeLessThanOrEqual(1 + 2 * step + 1e-9)
+  })
+
   test('audition plays the roll', async () => {
     const engine = createToneEngine()
     engine.setBreak(fakeBuffer())
