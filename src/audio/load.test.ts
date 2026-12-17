@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import { fakeAudioBuffer } from '../test/fakeAudio'
-import { BreakLoadError, analyseBreak, breakId, breakNameFromFile, decodeBreakFile } from './load'
+import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakFile } from './load'
 
 const fileOfSize = (bytes: number, name = 'amen.wav') => {
   const f = new File(['x'], name, { type: 'audio/wav' })
@@ -23,7 +23,18 @@ test('a file that does not decode is refused in plain words', async () => {
 
 test('a good file decodes to its audio', async () => {
   const buf = fakeAudioBuffer(new Float32Array(44100))
-  await expect(decodeBreakFile(fileOfSize(1000), () => Promise.resolve(buf))).resolves.toBe(buf)
+  const r = await decodeBreakFile(fileOfSize(1000), () => Promise.resolve(buf))
+  expect(r.audio).toBe(buf)
+})
+
+test('the file bytes stay whole after decoding, which may consume its copy', async () => {
+  const f = new File([new Uint8Array([1, 2, 3, 4])], 'a.wav', { type: 'audio/wav' })
+  const buf = fakeAudioBuffer(new Float32Array(44100))
+  const r = await decodeBreakFile(f, async (b) => {
+    structuredClone(b, { transfer: [b] }) // detach, as decodeAudioData does
+    return buf
+  })
+  expect(Array.from(new Uint8Array(r.bytes))).toEqual([1, 2, 3, 4])
 })
 
 test('a whole song is refused in plain words', async () => {
@@ -39,9 +50,8 @@ test('a nearly empty file is refused in plain words', async () => {
 })
 
 test('a 7.03 s break is read as 4 bars at 136.6 BPM in 16 slices', async () => {
-  const { info, slices } = await analyseBreak(fakeAudioBuffer(new Float32Array(Math.round(7.03 * 44100))), 'AMEN')
-  expect(info).toMatchObject({ name: 'AMEN', durationSec: 7.03, bars: 4, originalTempo: 136.6 })
-  expect(info.id).toMatch(/^[0-9a-f]+$/)
+  const { info, slices } = await analyseBreak(fakeAudioBuffer(new Float32Array(Math.round(7.03 * 44100))), 'AMEN', 'abc123')
+  expect(info).toEqual({ name: 'AMEN', durationSec: 7.03, bars: 4, originalTempo: 136.6, id: 'abc123' })
   expect(slices).toHaveLength(16)
   slices.forEach((s) => expect(['k', 's', 'h', 'g', 'c']).toContain(s.kind))
 })
@@ -49,11 +59,4 @@ test('a 7.03 s break is read as 4 bars at 136.6 BPM in 16 slices', async () => {
 test('the break name comes from the file name', () => {
   expect(breakNameFromFile('amen-brother_break.wav')).toBe('AMEN BROTHER BREAK')
   expect(breakNameFromFile('.wav')).toBe('BREAK')
-})
-
-test('two breaks with the same length but different audio get different ids', () => {
-  const a = new Float32Array(44100).map((_, i) => Math.sin(i / 10))
-  const b = new Float32Array(44100).map((_, i) => Math.sin(i / 11))
-  expect(breakId(a)).not.toBe(breakId(b))
-  expect(breakId(a)).toBe(breakId(Float32Array.from(a)))
 })

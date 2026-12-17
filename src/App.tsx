@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { detectOnsets } from './audio/analysis/onsets'
 import { createToneEngine, type AudioEngine } from './audio/engine'
 import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakFile, kindsFor, mono } from './audio/load'
+import { audioId } from './model/sanitize'
 import { chopEqual, slicesFromOnsets, type BreakInfo, type ChopMode } from './model/breakInfo'
 import { STEPS_PER_BAR, emptyStep } from './model/pattern'
 import { useSong } from './state/useSong'
@@ -74,8 +75,8 @@ function App() {
   async function loadFile(file: File) {
     setError(null)
     try {
-      const decoded = await decodeBreakFile(file, (bytes) => engine.decode(bytes))
-      const { info, slices } = await analyseBreak(decoded, breakNameFromFile(file.name))
+      const { audio: decoded, bytes } = await decodeBreakFile(file, (b) => engine.decode(b))
+      const { info, slices } = await analyseBreak(decoded, breakNameFromFile(file.name), await audioId(bytes))
       setBuffers((m) => new Map(m).set(breakKey(info), decoded))
       setError(null)
       setPickedSlice(null)

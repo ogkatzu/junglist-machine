@@ -9,17 +9,24 @@ const MAX_BYTES = 50 * 1024 * 1024
 const MAX_SECONDS = 30
 const MIN_SECONDS = 0.05
 
-export async function decodeBreakFile(file: File, decode: (buf: ArrayBuffer) => Promise<AudioBuffer>): Promise<AudioBuffer> {
-  if (file.size > MAX_BYTES) throw new BreakLoadError('That file is too big. Try a break under 50 MB.')
+/** Decodes a break's file bytes. The decoder gets a copy, since decoding may use up the buffer it is given. */
+export async function decodeBreakBytes(bytes: ArrayBuffer, decode: (buf: ArrayBuffer) => Promise<AudioBuffer>): Promise<AudioBuffer> {
   let audio: AudioBuffer
   try {
-    audio = await decode(await file.arrayBuffer())
+    audio = await decode(bytes.slice(0))
   } catch {
     throw new BreakLoadError("That file isn't audio we can read. Try a WAV, AIFF or MP3.")
   }
   if (audio.duration > MAX_SECONDS) throw new BreakLoadError("That's longer than a break. Try a file under 30 seconds.")
   if (audio.duration < MIN_SECONDS) throw new BreakLoadError('That file is too short to be a break.')
   return audio
+}
+
+/** Reads and decodes a dropped break file, keeping its original bytes for saving. */
+export async function decodeBreakFile(file: File, decode: (buf: ArrayBuffer) => Promise<AudioBuffer>): Promise<{ audio: AudioBuffer; bytes: ArrayBuffer }> {
+  if (file.size > MAX_BYTES) throw new BreakLoadError('That file is too big. Try a break under 50 MB.')
+  const bytes = await file.arrayBuffer()
+  return { audio: await decodeBreakBytes(bytes, decode), bytes }
 }
 
 /** All channels averaged into one. */
@@ -35,25 +42,14 @@ export function mono(buffer: AudioBuffer): Float32Array {
 }
 
 /** Guesses the break's bar length and chops it into 16 slices, each with a best-guess drum kind. */
-export async function analyseBreak(buffer: AudioBuffer, name: string): Promise<{ info: BreakInfo; slices: Slice[] }> {
+export async function analyseBreak(buffer: AudioBuffer, name: string, id: string): Promise<{ info: BreakInfo; slices: Slice[] }> {
   const samples = mono(buffer)
   const durationSec = Math.round(buffer.duration * 1000) / 1000
   const bars = guessBars(durationSec)
   return {
-    info: { name, durationSec, bars, originalTempo: originalTempo(durationSec, bars), id: breakId(samples) },
+    info: { name, durationSec, bars, originalTempo: originalTempo(durationSec, bars), id },
     slices: kindsFor(chopEqual(durationSec, 16), samples, buffer.sampleRate, durationSec / (bars * 4)),
   }
-}
-
-/** A short id from the audio itself (FNV-1a over every 64th sample and the length), so two files with the same name and length stay apart. */
-export function breakId(samples: Float32Array): string {
-  const bits = new Uint32Array(samples.buffer, samples.byteOffset, samples.length)
-  let h = 0x811c9dc5 ^ samples.length
-  for (let i = 0; i < bits.length; i += 64) {
-    h ^= bits[i]
-    h = Math.imul(h, 0x01000193)
-  }
-  return (h >>> 0).toString(16)
 }
 
 /** Adds a drum kind to each span by listening to its start against the rest of the break. beatSec helps settle close calls. */
