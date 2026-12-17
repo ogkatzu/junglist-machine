@@ -22,7 +22,7 @@ export function Cartridge({
         <div className={loaded ? 'cartridge' : 'cartridge empty'}>
           <div className="grip" />
           <div className="art">
-            <img src={loaded ? '/img/amen-art.png' : '/img/empty-break.png'} alt="" />
+            <img src={`${import.meta.env.BASE_URL}img/${loaded ? 'amen-art' : 'empty-break'}.png`} alt="" />
           </div>
           <div className="clabel">
             <b>{loaded ? breakName.slice(0, 10) : 'NO BREAK'}</b>
