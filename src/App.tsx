@@ -27,6 +27,7 @@ import { StepSection } from './ui/panel/StepSection'
 import { TransportRow } from './ui/panel/TransportRow'
 import { useKeyboard } from './ui/panel/useKeyboard'
 import { WaveWindow } from './ui/panel/Waveform'
+import { downloadBlob, safeFileName } from './ui/download'
 
 const breakKey = (b: BreakInfo) => b.id ?? `${b.name}|${b.durationSec}`
 const ERROR_SHOWN_MS = 8000
@@ -43,8 +44,6 @@ function usePanelZoom(): number {
   return zoom
 }
 
-/** how long an exported file's download link stays valid */
-const EXPORT_URL_MS = 30000
 
 function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const { song, dispatch, canUndo, canRedo } = useSong()
@@ -331,20 +330,11 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     setProjects(rest)
   }
 
-  async function exportProject() {
+  async function exportProject(name: string) {
     const id = song.break?.id
     let audio = id ? (audioFiles.current.get(id) ?? null) : null
     if (id && !audio && store) audio = await store.getAudio(id).catch(() => null)
-    const url = URL.createObjectURL(new Blob([encodeProject(song, audio)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${song.name.replace(/[\\/:*?"<>|]/g, '-')}.jungle`
-    // some browsers only download a link that is in the page, and cancel if its URL goes too soon
-    a.style.display = 'none'
-    document.body.append(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), EXPORT_URL_MS)
+    downloadBlob(new Blob([encodeProject(song, audio)], { type: 'application/json' }), `${safeFileName(name, song.name)}.jungle`)
   }
 
   async function importProject(file: File) {
@@ -500,7 +490,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
           onRename={(name) => dispatch({ type: 'rename', name })}
           onDuplicate={() => void duplicateProject()}
           onDelete={() => void deleteProject()}
-          onExport={() => void exportProject()}
+          onExport={(name) => void exportProject(name)}
           onImport={(f) => void importProject(f)}
           onClose={() => setPanelOpen(false)}
         />

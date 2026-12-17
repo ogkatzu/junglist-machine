@@ -64,14 +64,34 @@ test('pressing a row opens that project', () => {
   expect(p.onOpen).toHaveBeenCalledWith('p2')
 })
 
-test('NEW, DUPLICATE and EXPORT FILE call through', () => {
+test('NEW and DUPLICATE call through', () => {
   const p = setup()
   fireEvent.click(key('NEW'))
   fireEvent.click(key('DUPLICATE'))
-  fireEvent.click(key('EXPORT FILE'))
   expect(p.onNew).toHaveBeenCalled()
   expect(p.onDuplicate).toHaveBeenCalled()
-  expect(p.onExport).toHaveBeenCalled()
+})
+
+test('EXPORT FILE asks for a file name, starting from the project name', () => {
+  const p = setup()
+  fireEvent.click(key('EXPORT FILE'))
+  const box = screen.getByRole('textbox', { name: 'Export file name' })
+  expect(box).toHaveValue('Amen Study')
+  expect(p.onExport).not.toHaveBeenCalled()
+  fireEvent.change(box, { target: { value: 'DUB MIX' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  expect(p.onExport).toHaveBeenCalledWith('DUB MIX')
+  expect(p.onRename).not.toHaveBeenCalled()
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+})
+
+test('EXPORT FILE: Esc cancels without exporting or closing the panel', () => {
+  const p = setup()
+  fireEvent.click(key('EXPORT FILE'))
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Export file name' }), { key: 'Escape' })
+  expect(p.onExport).not.toHaveBeenCalled()
+  expect(p.onClose).not.toHaveBeenCalled()
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 })
 
 test('RENAME: Enter commits, up to 32 characters', () => {
