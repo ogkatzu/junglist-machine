@@ -4,7 +4,18 @@ import { STARTER_BREAKS } from '../../audio/starters'
 import { Key } from './Key'
 
 /** The display window before a break is loaded: an invitation to drop one in, or start with a built-in break. */
-export function EmptyWindow({ error, onLoadFile, onStarter }: { error: string | null; onLoadFile(f: File): void; onStarter(file: string): void }) {
+export function EmptyWindow({
+  error,
+  onLoadFile,
+  onStarter,
+  busy = false,
+}: {
+  error: string | null
+  onLoadFile(f: File): void
+  onStarter(file: string): void
+  /** a starter break is loading: its keys rest until it lands */
+  busy?: boolean
+}) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <div
@@ -26,7 +37,7 @@ export function EmptyWindow({ error, onLoadFile, onStarter }: { error: string | 
           <div className="starters">
             <span>or start with:</span>
             {STARTER_BREAKS.map((b) => (
-              <Key key={b.file} label={b.label} onPress={() => onStarter(b.file)} />
+              <Key key={b.file} label={b.label} disabled={busy} onPress={() => onStarter(b.file)} />
             ))}
           </div>
           {error && (
