@@ -3,11 +3,11 @@
 Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md)
 
 ## 🎯 Next
-- [ ] v0.3.1 leftovers: M key by position (Hebrew layout), click accent after eject, stray click on load, RESET empty undo on old data; Phase 2 saving must not find audio by breakId
-- [ ] Write Phase 2 plan (Timeline, save & export)
+- [ ] v0.5 Arrange: spec + plan (one drum lane of bar slots, section markers, loop bracket)
+- [ ] v0.6 Export: WAV render
 
 ## 🔨 In Progress
-- (nothing)
+- [ ] v0.4 Save — branch `v0.4-save`, awaiting listen test and merge (v0.3.1 leftovers folded in and fixed)
 
 ## 📋 Backlog
 **Phase 1 — Chop & Groove**
@@ -24,8 +24,8 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 **Phase 2 — Timeline, save & export**
 - [ ] Timeline lanes & clips
 - [ ] Section markers, loop region, mute/solo/volume
-- [ ] Autosave + project list (IndexedDB)
-- [ ] Project file export/import
+- [x] Autosave + project list (IndexedDB)
+- [x] Project file export/import
 - [ ] WAV export (offline render)
 
 **Phase 3 — Bass**

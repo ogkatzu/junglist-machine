@@ -6,7 +6,7 @@ The panel is styled after a 90s hardware drum machine.
 
 ## Status
 
-**v0.3.1: Rolls & Groove Presets, polished.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets (press it again for a fresh take), and program and roll steps by hand. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
+**v0.4.0: Save.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets, and program and roll steps by hand. Your work saves itself, and the app reopens your last project. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
 
 ## Run it
 
@@ -18,6 +18,8 @@ npm run dev        # open http://localhost:5173
 ```
 
 Drop an audio file of a drum break (WAV, MP3, AIFF; under 30 seconds) onto the cartridge slot, then press **START**. Click a slice on the waveform to hear it and see which drum it was guessed as; press a **DRUM** key to correct it. Then pick a groove under **GROOVES**.
+
+Your work is saved in this browser as you go. Press the project name at the top to open **PROJECTS**: start a new project, rename, duplicate or delete one, or switch between them. **EXPORT FILE** writes a `.jungle` file with the song and its break inside, to keep a copy or open it on another computer with **IMPORT FILE**. Clearing the browser's site data deletes saved projects, so export the ones you care about.
 
 | Key | Does |
 |---|---|
@@ -42,6 +44,7 @@ Stack: Vite, React 19, TypeScript, Tone.js, Vitest + Testing Library.
 src/
   model/    the song as plain JSON: break, slices, patterns
   state/    reducer with undo history
+  storage/  saved projects (IndexedDB) and .jungle project files
   audio/    Tone.js engine, break loading, hit detection and drum classification
   ui/panel/ the drum-machine panel components
 ```
@@ -55,5 +58,6 @@ src/
 - [docs/superpowers/plans/](docs/superpowers/plans/): implementation plans, one per phase
 - [Rolls & groove presets spec](docs/superpowers/specs/2026-12-15-rolls-groove-presets-design.md): v0.3.0, including drum guessing and the DRUM keys
 - [v0.3.1 polish spec](docs/superpowers/specs/2026-12-15-polish-v0.3.1-design.md): the fixes, REDO, keyboard pads and the design pass
+- [v0.4 save spec](docs/superpowers/specs/2026-12-17-save-v0.4-design.md): autosave, the PROJECTS panel and `.jungle` files
 
 When a phase lands on `main`, bump `version` in `package.json` and add its entry to `CHANGELOG.md`.
