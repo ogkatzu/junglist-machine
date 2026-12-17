@@ -290,3 +290,53 @@ describe('PROJECTS panel', () => {
     click.mockRestore()
   })
 })
+
+describe('saving that fails is never shown as SAVED', () => {
+  test('a break whose audio cannot be stored reads NOT SAVED', async () => {
+    const store = memoryStore()
+    store.putAudio = vi.fn(() => Promise.reject(new Error('quota')))
+    fake.decode.mockResolvedValue(amenBuffer())
+    render(<App store={Promise.resolve(store)} />)
+    await waitFor(() => expect(status()).toHaveTextContent('SAVED'))
+    await userEvent.upload(screen.getByLabelText('Choose a break file'), new File([new Uint8Array([1])], 'amen.wav', { type: 'audio/wav' }))
+    await waitFor(() => expect(status()).toHaveTextContent('NOT SAVED'), { timeout: 2500 })
+  })
+
+  test('an import that cannot be saved reads NOT SAVED', async () => {
+    const store = await twoProjects()
+    store.save = vi.fn(() => Promise.reject(new Error('quota')))
+    const text = encodeProject({ ...createSong('Backup'), tempo: 168 }, null)
+    openPanel('SAVED TUNE')
+    fireEvent.change(screen.getByLabelText('Choose a project file'), { target: { files: [new File([text], 'b.jungle')] } })
+    await screen.findByText('BACKUP ▾')
+    await waitFor(() => expect(status()).toHaveTextContent('NOT SAVED'), { timeout: 2500 })
+  })
+
+  test('an import whose break audio cannot be stored reads NOT SAVED', async () => {
+    const store = await twoProjects()
+    store.putAudio = vi.fn(() => Promise.reject(new Error('quota')))
+    const text = encodeProject({ ...savedSong(), name: 'Backup' }, { bytes: new Uint8Array([4, 4]).buffer, type: 'audio/wav' })
+    openPanel('SAVED TUNE')
+    fireEvent.change(screen.getByLabelText('Choose a project file'), { target: { files: [new File([text], 'b.jungle')] } })
+    await screen.findByText('BACKUP ▾')
+    await act(() => new Promise((r) => setTimeout(r, 1200)))
+    expect(status()).toHaveTextContent('NOT SAVED')
+  })
+
+  test('EXPORT FILE keeps the download link alive long enough for every browser', async () => {
+    await twoProjects()
+    URL.createObjectURL = vi.fn(() => 'blob:x') as typeof URL.createObjectURL
+    URL.revokeObjectURL = vi.fn()
+    let attached = false
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      attached = document.body.contains(this)
+    })
+    openPanel('SAVED TUNE')
+    fireEvent.click(screen.getByRole('button', { name: 'EXPORT FILE' }))
+    await waitFor(() => expect(click).toHaveBeenCalled())
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(attached).toBe(true)
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    click.mockRestore()
+  })
+})

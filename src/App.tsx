@@ -40,6 +40,9 @@ function usePanelZoom(): number {
   return zoom
 }
 
+/** how long an exported file's download link stays valid */
+const EXPORT_URL_MS = 30000
+
 function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const { song, dispatch, canUndo, canRedo } = useSong()
   const [engine] = useState<AudioEngine>(createToneEngine)
@@ -48,7 +51,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   // undefined while opening; null when the browser refuses storage
   const [store, setStore] = useState<ProjectStore | null | undefined>(undefined)
   const [projectId, setProjectId] = useState<string | null>(null)
-  const { status: saveStatus, markSaved, flush, cancel } = useAutosave(store, projectId, song)
+  const { status: saveStatus, markSaved, flush, cancel, fail, recover } = useAutosave(store, projectId, song)
   const [panelOpen, setPanelOpen] = useState(false)
   const [projects, setProjects] = useState<ProjectMeta[]>([])
   const [panelMsg, setPanelMsg] = useState<string | null>(null)
@@ -144,7 +147,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
       if (info.id) {
         const a = { bytes, type: file.type || 'audio/wav' }
         audioFiles.current.set(info.id, a)
-        store?.putAudio(info.id, a.bytes, a.type).catch(() => {})
+        store?.putAudio(info.id, a.bytes, a.type).then(recover, fail)
       }
       setError(null)
       setPickedSlice(null)
@@ -216,6 +219,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   /** Puts a song on the panel as the open project: playback stops, undo starts afresh. */
   async function switchTo(id: string, opened: Song, written: boolean) {
     stop()
+    recover() // a failure belonged to the project being left
     setPickedSlice(null)
     setSelectedStep(null)
     setViewBar(0)
@@ -284,8 +288,12 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     const a = document.createElement('a')
     a.href = url
     a.download = `${song.name.replace(/[\\/:*?"<>|]/g, '-')}.jungle`
+    // some browsers only download a link that is in the page, and cancel if its URL goes too soon
+    a.style.display = 'none'
+    document.body.append(a)
     a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), EXPORT_URL_MS)
   }
 
   async function importProject(file: File) {
@@ -299,12 +307,14 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
         })
         audioFiles.current.set(audio.id, { bytes: audio.bytes, type: audio.type })
         setBuffers((m) => new Map(m).set(audio.id, decoded))
-        await store?.putAudio(audio.id, audio.bytes, audio.type).catch(() => {})
       }
       flush()
       const id = newProjectId()
-      await store?.save(id, opened).catch(() => {})
-      await switchTo(id, opened, true)
+      // a failed write leaves it to autosave, which retries and says NOT SAVED if it fails again
+      const written = store ? await store.save(id, opened).then(() => true, () => false) : false
+      await switchTo(id, opened, written)
+      // after the switch, so a failure here stays with the imported project
+      if (audio && store) await store.putAudio(audio.id, audio.bytes, audio.type).then(recover, fail)
       setPanelOpen(false)
     } catch (e) {
       setPanelMsg(e instanceof ProjectFileError ? e.message : "That project file couldn't be opened.")

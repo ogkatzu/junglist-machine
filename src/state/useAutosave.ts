@@ -18,6 +18,8 @@ export function useAutosave(store: ProjectStore | null | undefined, projectId: s
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastSaved = useRef<Song | null>(null)
   const written = useRef(new Set<string>())
+  // a part of the open project failed to store, so a later song write alone does not make it SAVED
+  const partFailed = useRef(false)
 
   const write = useCallback(() => {
     if (timer.current) clearTimeout(timer.current)
@@ -30,10 +32,21 @@ export function useAutosave(store: ProjectStore | null | undefined, projectId: s
       .save(p.id, p.song)
       .then(() => store.setLast(p.id))
       .then(() => {
-        if (!pending.current) setStatus('saved')
+        if (!pending.current) setStatus(partFailed.current ? 'off' : 'saved')
       })
       .catch(() => setStatus('off'))
   }, [store])
+
+  /** Something that belongs to the project (like its break audio) failed to store: say so. */
+  const fail = useCallback(() => {
+    partFailed.current = true
+    setStatus('off')
+  }, [])
+  /** That part has now been stored after all, or another project was opened. */
+  const recover = useCallback(() => {
+    partFailed.current = false
+    setStatus((st) => (st === 'off' && !pending.current ? 'saved' : st))
+  }, [])
 
   /** Drops a write still waiting for this project, as when it is deleted. */
   const cancel = useCallback((id: string) => {
@@ -75,5 +88,5 @@ export function useAutosave(store: ProjectStore | null | undefined, projectId: s
     }
   }, [write])
 
-  return { status: store === null ? ('off' as const) : status, markSaved, flush: write, cancel }
+  return { status: store === null ? ('off' as const) : status, markSaved, flush: write, cancel, fail, recover }
 }
