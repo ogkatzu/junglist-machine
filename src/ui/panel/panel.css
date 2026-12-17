@@ -258,3 +258,7 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 .aslot.pre.clear .cap{outline-color:var(--led-on)}
 .aslot:focus-visible .cap{outline:2px solid var(--silk);outline-offset:-2px}
 .arrhelp{min-height:14px;margin:0 0 0 44px}
+/* built-in breaks, under CHOOSE A FILE */
+.starters{display:flex;align-items:center;gap:12px}
+.starters span{font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.04em;color:var(--dim)}
+.starters .key .cap{min-width:0;height:26px;padding:0 12px;font-size:9px}

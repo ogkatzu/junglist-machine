@@ -192,3 +192,58 @@ test('a pad key hears its slice and puts it on the selected step; keys past the 
   fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' })
   expect(screen.getByRole('button', { name: /^Step 2: slice 03/ })).toBeInTheDocument()
 })
+
+describe('starter breaks', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  test('pressing AMEN 165 fetches it and loads it like a dropped file', async () => {
+    fake.decode.mockResolvedValueOnce(fakeAudioBuffer(new Float32Array(Math.round(2.909 * 44100))))
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'content-type': 'audio/wav' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'AMEN 165' }))
+    await screen.findByRole('img', { name: /Break waveform/ })
+    expect(fetchMock).toHaveBeenCalledWith(`${import.meta.env.BASE_URL}breaks/amen-165.wav`)
+    expect(screen.getAllByText('AMEN 165').length).toBeGreaterThan(0)
+  })
+
+  test('the starter keys rest while one is loading', async () => {
+    let release!: (r: Response) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => (release = r))))
+    fake.decode.mockResolvedValueOnce(fakeAudioBuffer(new Float32Array(Math.round(2.909 * 44100))))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'AMEN 165' }))
+    expect(screen.getByRole('button', { name: 'AMEN 165' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'AMEN 170' })).toBeDisabled()
+    release(new Response(new Uint8Array([1]), { status: 200 }))
+    await screen.findByRole('img', { name: /Break waveform/ })
+  })
+
+  test('a file dropped while a starter loads wins, even if the starter finishes later', async () => {
+    let release!: (r: Response) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => (release = r))))
+    fake.decode.mockResolvedValue(fakeAudioBuffer(new Float32Array(Math.round(7.03 * 44100))))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'AMEN 165' }))
+    await userEvent.upload(screen.getByLabelText('Choose a break file'), new File(['x'], 'mine.wav', { type: 'audio/wav' }))
+    await screen.findByRole('img', { name: /Break waveform/ })
+    await act(async () => {
+      release(new Response(new Uint8Array([1]), { status: 200 }))
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(screen.getAllByText('MINE').length).toBeGreaterThan(0)
+    expect(screen.queryByText('AMEN 165')).not.toBeInTheDocument()
+  })
+
+  test('a failed fetch says so plainly, and pressing again retries', async () => {
+    const fetchMock = vi.fn(async () => new Response('nope', { status: 404 }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'AMEN 170' }))
+    expect(await screen.findByText("Couldn't load that break. Check your connection and try again.")).toBeInTheDocument()
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'))
+    fireEvent.click(screen.getByRole('button', { name: 'AMEN 170' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(screen.getByText("Couldn't load that break. Check your connection and try again.")).toBeInTheDocument()
+  })
+})

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { detectOnsets } from './audio/analysis/onsets'
 import { createToneEngine, type AudioEngine } from './audio/engine'
+import { starterUrl } from './audio/starters'
 import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakBytes, decodeBreakFile, kindsFor, mono } from './audio/load'
 import { audioId } from './model/sanitize'
 import { chopEqual, slicesFromOnsets, type BreakInfo, type ChopMode } from './model/breakInfo'
@@ -59,6 +60,9 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const [panelMsg, setPanelMsg] = useState<string | null>(null)
   // original break files by id: what EXPORT FILE writes, even when the browser refuses storage
   const audioFiles = useRef(new Map<string, StoredAudio>())
+  // counts break loads, so a slow one that finishes after a newer one changes nothing
+  const loadSeq = useRef(0)
+  const [starterBusy, setStarterBusy] = useState(false)
   // decoded audio per break, so undoing a load or an eject finds the right sound again
   const [buffers, setBuffers] = useState<ReadonlyMap<string, AudioBuffer>>(() => new Map())
   const [error, setError] = useState<string | null>(null)
@@ -152,11 +156,13 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source])
 
-  async function loadFile(file: File) {
+  /** Loads a break file. Only the most recently started load (file or starter) may change the song. */
+  async function loadFile(file: File, token = ++loadSeq.current) {
     setError(null)
     try {
       const { audio: decoded, bytes } = await decodeBreakFile(file, (b) => engine.decode(b))
       const { info, slices } = await analyseBreak(decoded, breakNameFromFile(file.name), await audioId(bytes))
+      if (token !== loadSeq.current) return // a newer load started meanwhile
       setBuffers((m) => new Map(m).set(breakKey(info), decoded))
       if (info.id) {
         const a = { bytes, type: file.type || 'audio/wav' }
@@ -168,7 +174,29 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
       setSelectedStep(null)
       dispatch({ type: 'loadBreak', info, slices })
     } catch (e) {
+      if (token !== loadSeq.current) return
       setError(e instanceof BreakLoadError ? e.message : 'Something went wrong loading that file. Try another one.')
+    }
+  }
+
+  /** A built-in break: fetched from the site, then loaded exactly like a dropped file. */
+  async function loadStarter(file: string) {
+    const token = ++loadSeq.current
+    setError(null)
+    setStarterBusy(true)
+    try {
+      let f: File
+      try {
+        const res = await fetch(starterUrl(file))
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        f = new File([await res.blob()], file, { type: 'audio/wav' })
+      } catch {
+        if (token === loadSeq.current) setError("Couldn't load that break. Check your connection and try again.")
+        return
+      }
+      if (token === loadSeq.current) await loadFile(f, token)
+    } finally {
+      setStarterBusy(false)
     }
   }
 
@@ -405,7 +433,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
                 />
               </>
             ) : (
-              <EmptyWindow error={error} onLoadFile={(f) => void loadFile(f)} />
+              <EmptyWindow error={error} onLoadFile={(f) => void loadFile(f)} onStarter={(f) => void loadStarter(f)} busy={starterBusy} />
             )}
           </div>
           <SlicePanel

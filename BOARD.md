@@ -7,7 +7,7 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - [ ] EXPORT FILE asks for a file name: offer the project name as the starting value, but let the user type another name for the `.jungle` file
 
 ## 🔨 In Progress
-- [ ] v0.5 Arrange — branch `v0.5-arrange`, awaiting listen test and merge
+- [ ] v0.5.1 Starter breaks — branch `v0.5.1-starter-breaks` (license name/link for public/breaks/LICENSE.md still to come from the owner)
 
 ## 📋 Backlog
 **Phase 1 — Chop & Groove**
@@ -58,6 +58,7 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - _none yet_
 
 ## ✅ Done
+- [x] v0.5 Arrange — merged (PR #5), tagged v0.5.0
 - [x] v0.4 Save — merged (PR #3), tagged v0.4.0
 - [x] v0.3.1 Polish — merged (PR #2), tagged v0.3.1
   - [x] Phase 1 review minors (tails after Stop, eject lamp, empty undo steps, slice readout, load error, buffer ids, mid-bar start, fader cancel, waveform redraw)

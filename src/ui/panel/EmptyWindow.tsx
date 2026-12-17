@@ -1,9 +1,21 @@
 import { useRef } from 'react'
 import { AUDIO_ACCEPT } from './Cartridge'
+import { STARTER_BREAKS } from '../../audio/starters'
 import { Key } from './Key'
 
-/** The display window before a break is loaded: an invitation to drop one in. */
-export function EmptyWindow({ error, onLoadFile }: { error: string | null; onLoadFile(f: File): void }) {
+/** The display window before a break is loaded: an invitation to drop one in, or start with a built-in break. */
+export function EmptyWindow({
+  error,
+  onLoadFile,
+  onStarter,
+  busy = false,
+}: {
+  error: string | null
+  onLoadFile(f: File): void
+  onStarter(file: string): void
+  /** a starter break is loading: its keys rest until it lands */
+  busy?: boolean
+}) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <div
@@ -22,6 +34,12 @@ export function EmptyWindow({ error, onLoadFile }: { error: string | null; onLoa
         <div className="invite">
           <p>Drop a drum break here to start, or pick a file from your computer.</p>
           <Key label="CHOOSE A FILE" variant="go" onPress={() => input.current?.click()} />
+          <div className="starters">
+            <span>or start with:</span>
+            {STARTER_BREAKS.map((b) => (
+              <Key key={b.file} label={b.label} disabled={busy} onPress={() => onStarter(b.file)} />
+            ))}
+          </div>
           {error && (
             <p role="alert" className="loaderr">
               {error}

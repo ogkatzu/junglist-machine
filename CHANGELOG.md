@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-17 — Starter breaks
+
+### Added
+- Two Amen breaks ship with the app. While no break is loaded, the empty screen offers **AMEN 165** and **AMEN 170** under CHOOSE A FILE; a press loads one like a dropped file.
+
 ## [0.5.0] - 2026-12-17 — Arrange
 
 ### Added
@@ -105,7 +110,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Audio engine with play, stop and tempo (Space starts and stops).
 - Metronome click at 170 BPM.
 
-[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/ogkatzu/junglist-machine/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.0...v0.3.1
