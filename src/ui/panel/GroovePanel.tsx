@@ -8,7 +8,7 @@ export function GroovePanel({ current, disabled, onPick }: { current: GrooveId |
   return (
     <div className="grp grooves">
       <div className="sect">GROOVES</div>
-      <div className="gkeys" role="group" aria-label="Grooves" title={HINT}>
+      <div className="gkeys" role="group" aria-label="Grooves" title={HINT} data-help="grooves">
         {GROOVES.map((g) => (
           <Key
             key={g.id}

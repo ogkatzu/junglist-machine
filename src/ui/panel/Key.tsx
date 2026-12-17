@@ -13,6 +13,8 @@ export interface KeyProps {
   title?: string
   onPress?(): void
   className?: string
+  /** the help entry id (src/ui/help/content.ts) this key is explained by */
+  help?: string
 }
 
 /** A hardware key in a recessed well, with an optional LED lamp above and a label under it. */
@@ -28,9 +30,10 @@ export function Key({
   title,
   onPress,
   className = '',
+  help,
 }: KeyProps) {
   return (
-    <div className={`kwrap ${variant} ${className}`.trim()}>
+    <div className={`kwrap ${variant} ${className}`.trim()} data-help={help}>
       {lamp !== undefined && <i className={lamp ? 'lamp lit' : 'lamp'} aria-hidden="true" />}
       <button
         type="button"

@@ -60,11 +60,12 @@ vi.mock('tone', () => ({
 }))
 
 import { createToneEngine } from './engine'
-import { createSong } from '../model/song'
 import { applySongAction } from '../state/songReducer'
-import { chopEqual } from '../model/breakInfo'
 import { emptyStep, setPatternBars } from '../model/pattern'
 import { stepDuration } from './hits'
+import { amenSong, arrangedSong } from '../test/songs'
+import { planRange } from './planner'
+import { renderRange } from '../model/renderRange'
 
 function scheduledClick(): (time: number) => void {
   const calls = fake.transport.scheduleRepeat.mock.calls as unknown as [(t: number) => void][]
@@ -87,17 +88,6 @@ beforeEach(() => {
 
 const fakeBuffer = () =>
   ({ duration: 7.03, sampleRate: 44100, numberOfChannels: 1, length: 4, getChannelData: () => new Float32Array([1, 2, 3, 4]) }) as unknown as AudioBuffer
-
-/** Amen loaded, pattern A = the break in order (2 bars), every 8th step filled so hits are dense. */
-const amenSong = () => {
-  let s = applySongAction(createSong(), {
-    type: 'loadBreak',
-    info: { name: 'AMEN', durationSec: 7.03, bars: 4, originalTempo: 136.6 },
-    slices: chopEqual(7.03, 16).map((x) => ({ ...x, kind: 's' as const })),
-  })
-  for (let i = 0; i < 32; i++) s = applySongAction(s, { type: 'setStep', index: i, patch: { slice: i % 16 } })
-  return s
-}
 
 async function playingSequencer() {
   const engine = createToneEngine()
@@ -437,18 +427,7 @@ test('a NaN tempo never reaches the transport', () => {
 
 describe('song mode', () => {
   const SLICE = 7.03 / 16
-  /** A = the break in order; B starts on slice 5; bar 1 = A, bar 2 = empty, bar 3 = B */
-  const arranged = () => {
-    let s = amenSong()
-    s = applySongAction(s, { type: 'setPattern', id: 'B' })
-    s = applySongAction(s, { type: 'setBars', bars: 1 })
-    s = applySongAction(s, { type: 'setStep', index: 0, patch: { slice: 5 } })
-    s = applySongAction(s, { type: 'paintBars', from: 2, to: 2 })
-    s = applySongAction(s, { type: 'setPattern', id: 'A' })
-    s = applySongAction(s, { type: 'setBars', bars: 1 })
-    s = applySongAction(s, { type: 'paintBars', from: 0, to: 0 })
-    return s
-  }
+  const arranged = arrangedSong
   async function playingSong(song = arranged()) {
     const engine = createToneEngine()
     engine.setBreak(fakeBuffer())
@@ -463,6 +442,24 @@ describe('song mode', () => {
     return { engine, tick, steps, ended }
   }
   const offsets = () => fake.sources.map((x) => x.start.mock.calls[0][1] as number)
+
+  test('one pass of the song sounds exactly like the export plan: same starts, same cuts', async () => {
+    let song = applySongAction(arranged(), { type: 'setStep', index: 1, patch: { roll: 3 } })
+    song = applySongAction(song, { type: 'setStep', index: 4, patch: { length: 0.2 } })
+    song = { ...song, swing: 0.2 }
+    const { tick } = await playingSong(song)
+    const stepSec = stepDuration(song.tempo)
+    for (let n = 0; n < 48; n++) tick(n * stepSec)
+    const plan = planRange(song, renderRange(song))
+    expect(fake.sources).toHaveLength(plan.length)
+    fake.sources.forEach((src, i) => {
+      const [time, offset, dur] = src.start.mock.calls[0] as number[]
+      expect(time).toBeCloseTo(plan[i].time, 6)
+      expect(offset).toBeCloseTo(plan[i].hit.offset, 6)
+      const end = src.stop.mock.calls.length ? (src.stop.mock.calls[0][0] as number) : time + dur
+      expect(end).toBeCloseTo(plan[i].end, 6)
+    })
+  })
 
   test('plays each bar from its own pattern; an empty bar is silent but still lights', async () => {
     const { tick, steps } = await playingSong()

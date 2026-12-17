@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { Led } from './Led'
 
 export interface FaderProps {
+  /** the help entry id this fader is explained by */
+  help?: string
   label: string
   value: number
   min: number
@@ -18,7 +20,7 @@ export interface FaderProps {
 const TICKS = Array.from({ length: 11 }, (_, k) => k * 10)
 
 /** A vertical hardware fader with an LED readout above it. Keyboard: arrows, Page Up/Down, Home/End. */
-export function Fader({ label, value, min, max, step, display, onChange, onCommit, disabled = false }: FaderProps) {
+export function Fader({ label, value, min, max, step, display, onChange, onCommit, disabled = false, help }: FaderProps) {
   const [live, setLive] = useState<number | null>(null)
   const track = useRef<HTMLDivElement>(null)
   const shown = live ?? value
@@ -42,7 +44,7 @@ export function Fader({ label, value, min, max, step, display, onChange, onCommi
   const pos = (shown - min) / (max - min || 1)
 
   return (
-    <div className="fader">
+    <div className="fader" data-help={help}>
       <div className="ro">
         <Led text={display(shown)} size={22} />
       </div>

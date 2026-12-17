@@ -1,6 +1,6 @@
 /** Unlit segments shown behind the lit text, like a real 7-segment display. */
 function ghostOf(text: string): string {
-  return [...text].map((c) => (c === '.' ? '.' : c === '+' || c === '-' ? '!' : '8')).join('')
+  return [...text].map((c) => (c === '.' || c === ':' ? c : c === '+' || c === '-' ? '!' : '8')).join('')
 }
 
 /** 7-segment LED readout (DSEG7 Classic). */

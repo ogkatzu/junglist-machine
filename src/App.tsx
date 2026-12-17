@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { detectOnsets } from './audio/analysis/onsets'
 import { createToneEngine, type AudioEngine } from './audio/engine'
 import { starterUrl } from './audio/starters'
@@ -12,6 +12,11 @@ import { useAutosave } from './state/useAutosave'
 import { NAME_MAX } from './state/songReducer'
 import { useSong } from './state/useSong'
 import { ProjectsPanel } from './ui/panel/ProjectsPanel'
+import { HelpPanel } from './ui/panel/HelpPanel'
+import { ShowMe } from './ui/panel/ShowMe'
+import { isShown, pickEntry } from './ui/help/target'
+import type { HelpEntry } from './ui/help/content'
+import { loadHelpPlace, saveHelpPlace, type HelpPlace } from './ui/help/place'
 import { idbStore } from './storage/idb'
 import { decodeProject, encodeProject, ProjectFileError } from './storage/projectFile'
 import { newProjectId, type ProjectMeta, type ProjectStore, type StoredAudio } from './storage/store'
@@ -19,6 +24,9 @@ import { Cartridge } from './ui/panel/Cartridge'
 import { Chassis } from './ui/panel/Chassis'
 import { EmptyWindow } from './ui/panel/EmptyWindow'
 import { ArrangeSection } from './ui/panel/ArrangeSection'
+import { ExportSection, type LastExport } from './ui/panel/ExportSection'
+import { renderWav } from './audio/render'
+import { renderRange } from './model/renderRange'
 import { Header, type View } from './ui/panel/Header'
 import { PictoDefs } from './ui/panel/Picto'
 import { GroovePanel } from './ui/panel/GroovePanel'
@@ -27,6 +35,7 @@ import { StepSection } from './ui/panel/StepSection'
 import { TransportRow } from './ui/panel/TransportRow'
 import { useKeyboard } from './ui/panel/useKeyboard'
 import { WaveWindow } from './ui/panel/Waveform'
+import { downloadBlob, safeFileName } from './ui/download'
 
 const breakKey = (b: BreakInfo) => b.id ?? `${b.name}|${b.durationSec}`
 const ERROR_SHOWN_MS = 8000
@@ -43,8 +52,6 @@ function usePanelZoom(): number {
   return zoom
 }
 
-/** how long an exported file's download link stays valid */
-const EXPORT_URL_MS = 30000
 
 function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const { song, dispatch, canUndo, canRedo } = useSong()
@@ -56,6 +63,16 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const [projectId, setProjectId] = useState<string | null>(null)
   const { status: saveStatus, markSaved, flush, cancel, fail, recover } = useAutosave(store, projectId, song)
   const [panelOpen, setPanelOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [helpPlace, setHelpPlace] = useState<HelpPlace>(loadHelpPlace)
+  /** SHOW ME's strip: the entry, where BACK TO HELP returns to, and a count so a second SHOW ME blinks again */
+  const [showing, setShowing] = useState<{ entry: HelpEntry; back: HelpPlace; n: number } | null>(null)
+  // after HELP closes, focus goes back to the HELP key
+  const helpWasOpen = useRef(false)
+  useEffect(() => {
+    if (helpWasOpen.current && !helpOpen) document.querySelector<HTMLElement>('[data-help="help"] button')?.focus()
+    helpWasOpen.current = helpOpen
+  }, [helpOpen])
   const [projects, setProjects] = useState<ProjectMeta[]>([])
   const [panelMsg, setPanelMsg] = useState<string | null>(null)
   // original break files by id: what EXPORT FILE writes, even when the browser refuses storage
@@ -75,10 +92,19 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   // which screen the bottom area shows; not saved, not undoable
   const [view, setView] = useState<View>('steps')
   const [arrangeHelp, setArrangeHelp] = useState<string | null>(null)
+  // EXPORT: the typed file name (null: the project name), the render under way, and how the last one went
+  const [exportName, setExportName] = useState<{ value: string; forName: string; forId: string | null } | null>(null)
+  const [progress, setProgress] = useState<number | null>(null)
+  const [lastExport, setLastExport] = useState<LastExport | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const rendering = useRef<AbortController | null>(null)
   const [playingStep, setPlayingStep] = useState<number | null>(null)
   const zoom = usePanelZoom()
 
   const buffer = song.break ? (buffers.get(breakKey(song.break)) ?? null) : null
+  // what was typed holds until the project is renamed or another one opens
+  const fileName = exportName && exportName.forName === song.name && exportName.forId === projectId ? exportName.value : song.name
+  const range = renderRange(song)
   const samples = useMemo(() => (buffer ? mono(buffer) : null), [buffer])
   // a slice picked before an undo or a re-chop may be gone
   const picked = pickedSlice !== null && pickedSlice < song.slices.length ? pickedSlice : null
@@ -240,7 +266,9 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   function play() {
     if (isPlaying) return
     if (view === 'arrange' && lastPaintedBar(song.arrangement) < 0) return setArrangeHelp('Paint some bars with A, B or C first.')
-    engine.setMode(view === 'arrange' ? 'song' : 'pattern')
+    // on EXPORT, Space plays what RENDER would: the song if anything is arranged, else the pattern
+    const songMode = view === 'arrange' || (view === 'export' && lastPaintedBar(song.arrangement) >= 0)
+    engine.setMode(songMode ? 'song' : 'pattern')
     setFollow(true)
     setIsPlaying(true)
     engine.play().catch(() => setIsPlaying(false)) // audio refused to start
@@ -261,7 +289,28 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     setProjects(store ? await store.list().catch(() => []) : [])
   }
 
+  function openHelp(place: HelpPlace = loadHelpPlace()) {
+    setShowing(null)
+    setPanelOpen(false)
+    setHelpPlace(place)
+    setHelpOpen(true)
+  }
+  function placeHelp(place: HelpPlace) {
+    setHelpPlace(place)
+    saveHelpPlace(place)
+  }
+  /** SHOW ME: HELP steps aside; the app switches to the control's view if it isn't on this one, and the strip explains it. */
+  function showMe(ids: string[], from: HelpPlace) {
+    setHelpOpen(false)
+    const entry = pickEntry(ids, document)
+    if (!isShown(entry) && entry.view && entry.view !== 'projects' && entry.view !== view) showView(entry.view)
+    setShowing((s) => ({ entry, back: { ...from, entry: entry.id }, n: (s?.n ?? 0) + 1 }))
+  }
+  const endShowMe = useCallback(() => setShowing(null), [])
+
   function openPanel() {
+    setHelpOpen(false)
+    setShowing(null)
     setPanelMsg(null)
     setPanelOpen(true)
     void refreshList()
@@ -271,6 +320,11 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   async function switchTo(id: string, opened: Song, written: boolean) {
     stop()
     recover() // a failure belonged to the project being left
+    // a render belongs to the project being left: cancel it, and forget how the last one went. It can't be
+    // stopped mid-way, so RENDER stays down until it has run out (renderExport's finally lets it go)
+    rendering.current?.abort()
+    setLastExport(null)
+    setExportError(null)
     setPickedSlice(null)
     setSelectedStep(null)
     setViewBar(0)
@@ -331,20 +385,35 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     setProjects(rest)
   }
 
-  async function exportProject() {
+  /** Renders the song as it is now to <file name>.wav; a project switch cancels it, a view switch doesn't. */
+  async function renderExport() {
+    if (!buffer || rendering.current) return
+    const snapshot = song
+    const file = `${safeFileName(fileName, song.name)}.wav`
+    const ctl = new AbortController()
+    rendering.current = ctl
+    setProgress(0)
+    setExportError(null)
+    try {
+      const r = await renderWav(snapshot, buffer, { signal: ctl.signal, onProgress: setProgress })
+      if (ctl.signal.aborted || r.range.kind === 'none') return
+      downloadBlob(new Blob([r.wav], { type: 'audio/wav' }), file)
+      setLastExport({ file, kind: r.range.kind, seconds: r.seconds, bytes: r.wav.byteLength, at: new Date() })
+    } catch (e) {
+      if (!ctl.signal.aborted) setExportError(`Couldn't render: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      if (rendering.current === ctl) {
+        rendering.current = null
+        setProgress(null)
+      }
+    }
+  }
+
+  async function exportProject(name: string) {
     const id = song.break?.id
     let audio = id ? (audioFiles.current.get(id) ?? null) : null
     if (id && !audio && store) audio = await store.getAudio(id).catch(() => null)
-    const url = URL.createObjectURL(new Blob([encodeProject(song, audio)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${song.name.replace(/[\\/:*?"<>|]/g, '-')}.jungle`
-    // some browsers only download a link that is in the page, and cancel if its URL goes too soon
-    a.style.display = 'none'
-    document.body.append(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), EXPORT_URL_MS)
+    downloadBlob(new Blob([encodeProject(song, audio)], { type: 'application/json' }), `${safeFileName(name, song.name)}.jungle`)
   }
 
   async function importProject(file: File) {
@@ -382,7 +451,8 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     selectPrev: () => view === 'steps' && song.break && selectStep(((selected ?? 0) - 1 + pattern.steps.length) % pattern.steps.length),
     hearSlice: (i) => song.break && i < song.slices.length && pickSlice(i),
     selectNext: () => view === 'steps' && song.break && selectStep(selected === null ? 0 : (selected + 1) % pattern.steps.length),
-  }, !panelOpen)
+    toggleHelp: () => (helpOpen ? setHelpOpen(false) : openHelp()),
+  }, panelOpen ? 'off' : helpOpen ? 'help' : 'all')
 
   return (
     <div
@@ -397,7 +467,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     >
       <PictoDefs />
       <Chassis>
-        <Header projectName={song.name} saveStatus={saveStatus} onProjects={openPanel} view={view} onView={showView} />
+        <Header projectName={song.name} saveStatus={saveStatus} onProjects={openPanel} view={view} onView={showView} helpOpen={helpOpen} onHelp={() => (helpOpen ? setHelpOpen(false) : openHelp())} />
         <section className="rowA">
           <Cartridge
             breakName={song.break?.name ?? null}
@@ -467,6 +537,17 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
             onPlay={play}
             onStop={stop}
           />
+        ) : view === 'export' ? (
+          <ExportSection
+            song={song}
+            range={range}
+            fileName={fileName}
+            onFileName={(value) => setExportName({ value, forName: song.name, forId: projectId })}
+            onRender={() => void renderExport()}
+            progress={progress}
+            last={lastExport}
+            error={exportError}
+          />
         ) : (
           <ArrangeSection
             arrangement={song.arrangement}
@@ -488,6 +569,8 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
           />
         )}
       </Chassis>
+      {showing && <ShowMe key={showing.n} entry={showing.entry} onBack={() => openHelp(showing.back)} onDone={endShowMe} />}
+      {helpOpen && <HelpPanel place={helpPlace} onPlace={placeHelp} onShowMe={showMe} onClose={() => setHelpOpen(false)} />}
       {panelOpen && (
         <ProjectsPanel
           projects={projects}
@@ -500,7 +583,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
           onRename={(name) => dispatch({ type: 'rename', name })}
           onDuplicate={() => void duplicateProject()}
           onDelete={() => void deleteProject()}
-          onExport={() => void exportProject()}
+          onExport={(name) => void exportProject(name)}
           onImport={(f) => void importProject(f)}
           onClose={() => setPanelOpen(false)}
         />

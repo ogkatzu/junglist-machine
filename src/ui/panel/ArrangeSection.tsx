@@ -104,9 +104,9 @@ export function ArrangeSection(p: ArrangeSectionProps) {
   return (
     <section className="rowC">
       <div className="transport">
-        <Key label="START" under="PLAY" ariaLabel="Play" variant="go" big pressed={p.isPlaying} onPress={p.onPlay} />
-        <Key label="STOP" under="STOP" ariaLabel="Stop" big onPress={p.onStop} />
-        <Key label="LOOP" variant="dark" lamp={!!loop?.on} pressed={!!loop?.on} disabled={!loop} title={loop ? undefined : 'Drag along the bracket row to set a loop'} onPress={p.onToggleLoop} />
+        <Key help="play" label="START" under="PLAY" ariaLabel="Play" variant="go" big pressed={p.isPlaying} onPress={p.onPlay} />
+        <Key help="stop" label="STOP" under="STOP" ariaLabel="Stop" big onPress={p.onStop} />
+        <Key help="loop" label="LOOP" variant="dark" lamp={!!loop?.on} pressed={!!loop?.on} disabled={!loop} title={loop ? undefined : 'Drag along the bracket row to set a loop'} onPress={p.onToggleLoop} />
       </div>
       <div className="arrange plate">
         <div className="astrip recess">
@@ -114,7 +114,7 @@ export function ArrangeSection(p: ArrangeSectionProps) {
             <div className="arow" key={r}>
               <span className="anum">{r * ROW + 1}</span>
               <div className="acells">
-                <div className="asec">
+                <div className="asec" data-help="sections">
                   {Array.from({ length: ROW }, (_, k) => {
                     const bar = r * ROW + k
                     const name = sectionAt(bar)
@@ -132,7 +132,7 @@ export function ArrangeSection(p: ArrangeSectionProps) {
                     )
                   })}
                 </div>
-                <div className="aloop" aria-label={`Loop range, bars ${r * ROW + 1}–${(r + 1) * ROW}`}>
+                <div className="aloop" data-help="loop-row" aria-label={`Loop range, bars ${r * ROW + 1}–${(r + 1) * ROW}`}>
                   {Array.from({ length: ROW }, (_, k) => {
                     const bar = r * ROW + k
                     const cls = [
@@ -157,7 +157,7 @@ export function ArrangeSection(p: ArrangeSectionProps) {
                     )
                   })}
                 </div>
-                <div className="aslots">
+                <div className="aslots" data-help="arrange-bars">
                   {Array.from({ length: ROW }, (_, k) => {
                     const bar = r * ROW + k
                     const s = slots[bar]

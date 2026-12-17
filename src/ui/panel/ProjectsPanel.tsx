@@ -22,14 +22,16 @@ export interface ProjectsPanelProps {
   onRename(name: string): void
   onDuplicate(): void
   onDelete(): void
-  onExport(): void
+  /** saves the open project as <name>.jungle */
+  onExport(name: string): void
   onImport(file: File): void
   onClose(): void
 }
 
 /** The project list over the main area. RENAME, DUPLICATE, DELETE and EXPORT FILE act on the open project. */
 export function ProjectsPanel(p: ProjectsPanelProps) {
-  const [renaming, setRenaming] = useState(false)
+  // the open row is a name field: for RENAME, or for the file name EXPORT FILE saves under
+  const [editing, setEditing] = useState<'rename' | 'export' | null>(null)
   const [draft, setDraft] = useState('')
   const [sure, setSure] = useState(false)
   const dialog = useRef<HTMLElement>(null)
@@ -54,17 +56,25 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
     f()
   }
 
-  function commitRename() {
-    setRenaming(false)
-    if (draft.trim() && draft !== p.currentName) p.onRename(draft)
+  function commitName() {
+    const mode = editing
+    setEditing(null)
+    if (mode === 'export') p.onExport(draft)
+    else if (mode === 'rename' && draft.trim() && draft !== p.currentName) p.onRename(draft)
   }
 
+  const edit = (mode: 'rename' | 'export') =>
+    act(() => {
+      setDraft(p.currentName)
+      setEditing(mode)
+    })
+
   function onNameKey(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') commitRename()
+    if (e.key === 'Enter') commitName()
     else if (e.key === 'Escape') {
-      // cancels the rename only, not the panel
+      // cancels the name field only, not the panel
       e.stopPropagation()
-      setRenaming(false)
+      setEditing(null)
     }
   }
 
@@ -85,20 +95,21 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
         <i className="screw tr" style={{ ['--r' as string]: '-20deg' }} aria-hidden="true" />
         <div className="strip">PROJECTS</div>
         <div className="projbody">
-          <ul className="projlist recess" aria-label="Projects">
+          <ul className="projlist recess" aria-label="Projects" data-help="project-list">
             {rows.map((r) =>
-              renaming && r.id === p.currentId ? (
+              editing && r.id === p.currentId ? (
                 <li key={r.id} className="prow cur">
                   <input
                     className="pname-in"
-                    aria-label="Project name"
+                    aria-label={editing === 'export' ? 'Export file name' : 'Project name'}
+                    data-help={editing === 'export' ? 'export-file' : 'rename'}
                     value={draft}
                     maxLength={NAME_MAX}
                     autoFocus
                     spellCheck={false}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={onNameKey}
-                    onBlur={commitRename}
+                    onBlur={() => (editing === 'rename' ? commitName() : setEditing(null))}
                   />
                 </li>
               ) : (
@@ -112,16 +123,11 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
             )}
           </ul>
           <div className="projkeys">
-            <Key under="NEW" variant="sand" onPress={act(p.onNew)} />
+            <Key help="new" under="NEW" variant="sand" onPress={act(p.onNew)} />
+            <Key help="rename" under="RENAME" onPress={edit('rename')} />
+            <Key help="duplicate" under="DUPLICATE" onPress={act(p.onDuplicate)} />
             <Key
-              under="RENAME"
-              onPress={act(() => {
-                setDraft(p.currentName)
-                setRenaming(true)
-              })}
-            />
-            <Key under="DUPLICATE" onPress={act(p.onDuplicate)} />
-            <Key
+              help="delete"
               under={sure ? 'SURE?' : 'DELETE'}
               variant="dark"
               lamp={sure}
@@ -132,8 +138,9 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
               }}
             />
             <span className="projgap" aria-hidden="true" />
-            <Key under="EXPORT FILE" onPress={act(p.onExport)} />
+            <Key help="export-file" under="EXPORT FILE" onPress={edit('export')} />
             <Key
+              help="import-file"
               under="IMPORT FILE"
               onPress={() => {
                 setSure(false)
@@ -145,6 +152,7 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
               type="file"
               accept=".jungle,application/json"
               aria-label="Choose a project file"
+              data-help="import-file"
               className="sr-only"
               tabIndex={-1}
               onChange={(e) => {
@@ -159,7 +167,7 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
           <p className="projnote" role="alert">
             {p.message ?? (p.storageOff ? "This browser isn't keeping your work. Use EXPORT FILE to keep a copy." : '')}
           </p>
-          <Key under="CLOSE" variant="dark" onPress={act(p.onClose)} />
+          <Key help="projects-close" under="CLOSE" variant="dark" onPress={act(p.onClose)} />
         </div>
       </section>
     </div>

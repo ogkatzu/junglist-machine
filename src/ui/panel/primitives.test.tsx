@@ -13,6 +13,11 @@ describe('Key', () => {
     expect(container.querySelector('.lamp.lit')).not.toBeNull()
   })
 
+  test('Key with help puts data-help on its wrapper', () => {
+    render(<Key label="X" help="vary" />)
+    expect(screen.getByRole('button', { name: 'X' }).closest('[data-help]')).toHaveAttribute('data-help', 'vary')
+  })
+
   test('unlit lamp when lamp is false', () => {
     const { container } = render(<Key label="A" lamp={false} />)
     expect(container.querySelector('.lamp')).not.toBeNull()

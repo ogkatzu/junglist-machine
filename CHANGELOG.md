@@ -1,10 +1,29 @@
 # Changelog
 
-What each version of Junglist Machine added. Newest first. Each phase on the [board](BOARD.md) ships as a minor version.
+What each version of Junglist Machine added. Newest first. Each phase on the [board](https://github.com/users/ogkatzu/projects/1) ships as a minor version.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/) (0.x while the app is taking shape).
 
 ## [Unreleased]
+
+## [0.7.0] - 2026-12-17 — Help
+
+### Added
+- HELP key in the header, beside the JM-01 badge, and the **?** key: a HELP plate over the machine.
+- GUIDE: five short steps from nothing to a WAV (LOAD, CHOP, GROOVE, ARRANGE, EXPORT).
+- CONTROLS: every key, fader, field and strip on the panel, area by area, in plain words, plus the keyboard shortcuts.
+- SHOW ME on every guide step and control: HELP steps aside, a red frame blinks around the control on the real panel (switching to ARRANGE or EXPORT if that's where it lives), and a strip at the bottom repeats what it does, with BACK TO HELP and OK.
+- HELP reopens where you left it.
+- A check in the test suite that fails when a control on the panel has no help entry, so the help can't fall behind as the machine grows.
+
+## [0.6.0] - 2026-12-17 — Export
+
+### Added
+- EXPORT key in the header: a "tape recorder" screen that renders a WAV (44.1 kHz, 16-bit, stereo) faster than real time and downloads it.
+- What gets rendered: the loop when LOOP is on, otherwise bar 1 to the last painted bar, otherwise the current pattern. Three lamps and an LED readout (bars and length) say which, and a strip shows the bars going onto tape.
+- The file sounds like START: same slices, pitch, reverse, length, swing, rolls and cut-offs, with the last hit allowed to ring out (up to 2 seconds). It's scaled so the loudest moment sits just under full volume.
+- A FILE NAME field starts with the project name; a meter fills while rendering; LAST EXPORT notes the file you made.
+- EXPORT FILE in PROJECTS now asks for a file name too, starting from the project name.
 
 ## [0.5.1] - 2026-12-17 — Starter breaks
 

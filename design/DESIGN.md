@@ -108,3 +108,4 @@ Interface (approved 2026-12-15, "Alien Set" drum-machine panel, see `design/mock
 - One screen at a time. Get it approved before moving on.
 - After any visual change, take a screenshot (e.g. with Playwright) and compare it against the refs. Say what matches and what doesn't before calling it done.
 - If a request conflicts with this brief, ask instead of guessing.
+- A new control isn't done until it has a help entry in `src/ui/help/content.ts` and a matching `data-help` tag on the panel. `src/ui/help/coverage.test.tsx` enforces it, and HELP's SHOW ME relies on it.

@@ -26,7 +26,7 @@ Before saying work is done, run all three of `npm run lint`, `npm test` and `npm
 |---|---|
 | Any UI or asset work | [design/DESIGN.md](design/DESIGN.md). It is binding, not a suggestion |
 | Labels, copy, defaults, new controls | [PRODUCT.md](PRODUCT.md) (Product Principles: no jargon, genre-true defaults) |
-| A new phase or feature | [BOARD.md](BOARD.md), the main [design spec](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md), and the latest spec in `docs/superpowers/specs/` |
+| A new phase or feature | its GitHub issue (see Board below), the main [design spec](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md), and the latest spec in `docs/superpowers/specs/` |
 
 ## Code map
 
@@ -63,12 +63,34 @@ Rules that keep this layout working:
 - Motion is stepped or short linear. No springs or bounce.
 - After a visual change, take a screenshot and compare it against the refs before calling it done.
 
+## Board
+
+Work is tracked in GitHub Issues and the [Junglist Machine project board](https://github.com/users/ogkatzu/projects/1), not in a file, so updating it never needs a commit and it is the same from every branch and worktree. Each phase is a milestone. The `owner` label marks things only the user can do; don't pick those up.
+
+```bash
+gh issue list                                   # open work
+gh issue list --milestone "Phase 3 — Bass"      # one phase
+gh issue view 10                                # details
+gh issue create -t "…" -b "…" -m "Phase 3 — Bass" -l enhancement   # bugs: -l bug, no milestone
+gh issue comment 10 -b "…"                      # progress notes, decisions, blockers
+```
+
+- Start work on an issue: move its card to **In Progress**:
+  ```bash
+  ITEM=$(gh project item-add 1 --owner ogkatzu --url https://github.com/ogkatzu/junglist-machine/issues/10 --format json --jq .id)
+  gh project item-edit --id "$ITEM" --project-id PVT_kwHOCQtmz84BwPoS \
+    --field-id PVTSSF_lAHOCQtmz84BwPoSzhuMs88 --single-select-option-id 2c999314
+  ```
+  (`item-add` returns the existing card if the issue is already on the board.) Status option ids: Backlog `82cf1c27`, Next `d77a52dc`, In Progress `2c999314`, Done `e0d83123`.
+- Found a bug or a follow-up you won't fix now: open an issue instead of leaving a TODO, then put it on the board with `gh project item-add` (as above, option id Backlog). New issues don't join the board on their own.
+- In the PR description, write `Closes #N` for each issue it finishes. Merging closes the issue and moves its card to **Done**.
+
 ## Workflow
 
 - **Branches:** one per phase or fix, named after the version, e.g. `v0.5-arrange`, `v0.5.1-starter-breaks`. Never commit to `main` directly.
 - **Big features:** write a spec in `docs/superpowers/specs/YYYY-MM-DD-<name>-design.md` and a plan in `docs/superpowers/plans/`, get them approved, then build.
 - **Commits:** Conventional Commits with a short plain-English subject: `feat(ui): …`, `feat(state): …`, `fix: …`, `docs: …`, `chore: v0.5.1`, `ci: …`.
-- **Shipping a version:** bump `version` in `package.json`, add a dated entry to [CHANGELOG.md](CHANGELOG.md) (Keep a Changelog, written for the user, not about code), update [BOARD.md](BOARD.md) and the README status line.
+- **Shipping a version:** bump `version` in `package.json`, add a dated entry to [CHANGELOG.md](CHANGELOG.md) (Keep a Changelog, written for the user, not about code), and update the README status line. The board updates itself from the PR (see Board).
 - **PRs** go to `main`. The user does the listen test and merges; don't merge yourself.
 - **Deploy:** every merge to `main` runs `.github/workflows/deploy.yml` (lint, test, build, then deploy to GitHub Pages at https://ogkatzu.github.io/junglist-machine/). PRs run the same checks without deploying. Keep `vite.config.ts`'s `base` reading `BASE_PATH`.
 

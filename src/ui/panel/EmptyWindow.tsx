@@ -33,8 +33,8 @@ export function EmptyWindow({
         <img src={`${import.meta.env.BASE_URL}img/empty-break.png`} alt="" />
         <div className="invite">
           <p>Drop a drum break here to start, or pick a file from your computer.</p>
-          <Key label="CHOOSE A FILE" variant="go" onPress={() => input.current?.click()} />
-          <div className="starters">
+          <Key label="CHOOSE A FILE" variant="go" help="choose-file" onPress={() => input.current?.click()} />
+          <div className="starters" data-help="starters">
             <span>or start with:</span>
             {STARTER_BREAKS.map((b) => (
               <Key key={b.file} label={b.label} disabled={busy} onPress={() => onStarter(b.file)} />
@@ -53,6 +53,7 @@ export function EmptyWindow({
         accept={AUDIO_ACCEPT}
         aria-label="Pick a break file"
         className="sr-only"
+        data-help="choose-file"
         tabIndex={-1}
         onChange={(e) => {
           const f = e.target.files?.[0]

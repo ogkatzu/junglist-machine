@@ -8,3 +8,104 @@ export function fakeAudioBuffer(samples: Float32Array, sampleRate = 44100): Audi
     getChannelData: () => samples,
   } as unknown as AudioBuffer
 }
+
+/** What a fake offline render was asked to play. */
+export interface FakeSource {
+  buffer: AudioBuffer | null
+  playbackRate: { value: number }
+  starts: number[][]
+  stops: number[]
+  gain: [string, number, number][]
+}
+
+/**
+ * A stand-in for OfflineAudioContext: records the sources it is given and the suspend points, then
+ * "renders" a stereo buffer whose first sample is `level` on both channels.
+ */
+export class FakeOfflineContext {
+  sources: FakeSource[] = []
+  suspends: number[] = []
+  destination = {}
+  private waiting: { time: number; resolve: () => void }[] = []
+  numberOfChannels: number
+  length: number
+  sampleRate: number
+  private level: number
+  /** set to hold the render open until the test calls it */
+  gate: Promise<void> | null = null
+  constructor(numberOfChannels: number, length: number, sampleRate: number, level = 0.5) {
+    this.numberOfChannels = numberOfChannels
+    this.length = length
+    this.sampleRate = sampleRate
+    this.level = level
+  }
+  createBuffer(channels: number, length: number, sampleRate: number): AudioBuffer {
+    const data = Array.from({ length: channels }, () => new Float32Array(length))
+    return { numberOfChannels: channels, length, sampleRate, duration: length / sampleRate, getChannelData: (c: number) => data[c] } as unknown as AudioBuffer
+  }
+  createBufferSource() {
+    const src: FakeSource & Record<string, unknown> = {
+      buffer: null,
+      playbackRate: { value: 1 },
+      starts: [],
+      stops: [],
+      gain: [],
+      // the gain node a source feeds: its automation is what the test reads
+      connect: (n: { log?: [string, number, number][] }) => {
+        if (n.log) src.gain = n.log
+        return n
+      },
+      start: (...a: number[]) => void src.starts.push(a),
+      stop: (t: number) => void src.stops.push(t),
+    }
+    this.sources.push(src)
+    return src
+  }
+  createGain() {
+    const gain: [string, number, number][] = []
+    const node = {
+      gain: {
+        setValueAtTime: (v: number, t: number) => void gain.push(['set', v, t]),
+        linearRampToValueAtTime: (v: number, t: number) => void gain.push(['ramp', v, t]),
+      },
+      connect: (n: unknown) => n,
+      log: gain,
+    }
+    return node
+  }
+  suspend(time: number): Promise<void> {
+    this.suspends.push(time)
+    return new Promise((resolve) => this.waiting.push({ time, resolve }))
+  }
+  resume(): Promise<void> {
+    return Promise.resolve()
+  }
+  async startRendering(): Promise<AudioBuffer> {
+    if (this.gate) await this.gate
+    for (const w of [...this.waiting].sort((a, b) => a.time - b.time)) {
+      w.resolve()
+      // let the suspend handler run before the render carries on
+      await new Promise((r) => setTimeout(r, 0))
+    }
+    const out = this.createBuffer(this.numberOfChannels, this.length, this.sampleRate)
+    for (let c = 0; c < out.numberOfChannels; c++) if (this.length) out.getChannelData(c)[0] = this.level
+    return out
+  }
+}
+
+/** Firefox: an offline context that can't pause mid-render. */
+export class NoSuspendOfflineContext extends FakeOfflineContext {
+  declare suspend: never
+  constructor(channels: number, length: number, rate: number) {
+    super(channels, length, rate)
+    Object.defineProperty(this, 'suspend', { value: undefined })
+  }
+}
+
+/** A browser that refuses every pause point (e.g. two land on the same block). */
+export class RefusingOfflineContext extends FakeOfflineContext {
+  suspend(time: number): Promise<void> {
+    this.suspends.push(time)
+    return Promise.reject(new DOMException('cannot suspend', 'InvalidStateError'))
+  }
+}
