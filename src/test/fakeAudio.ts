@@ -31,6 +31,8 @@ export class FakeOfflineContext {
   length: number
   sampleRate: number
   private level: number
+  /** set to hold the render open until the test calls it */
+  gate: Promise<void> | null = null
   constructor(numberOfChannels: number, length: number, sampleRate: number, level = 0.5) {
     this.numberOfChannels = numberOfChannels
     this.length = length
@@ -79,6 +81,7 @@ export class FakeOfflineContext {
     return Promise.resolve()
   }
   async startRendering(): Promise<AudioBuffer> {
+    if (this.gate) await this.gate
     for (const w of [...this.waiting].sort((a, b) => a.time - b.time)) {
       w.resolve()
       // let the suspend handler run before the render carries on
@@ -87,5 +90,22 @@ export class FakeOfflineContext {
     const out = this.createBuffer(this.numberOfChannels, this.length, this.sampleRate)
     for (let c = 0; c < out.numberOfChannels; c++) if (this.length) out.getChannelData(c)[0] = this.level
     return out
+  }
+}
+
+/** Firefox: an offline context that can't pause mid-render. */
+export class NoSuspendOfflineContext extends FakeOfflineContext {
+  declare suspend: never
+  constructor(channels: number, length: number, rate: number) {
+    super(channels, length, rate)
+    Object.defineProperty(this, 'suspend', { value: undefined })
+  }
+}
+
+/** A browser that refuses every pause point (e.g. two land on the same block). */
+export class RefusingOfflineContext extends FakeOfflineContext {
+  suspend(time: number): Promise<void> {
+    this.suspends.push(time)
+    return Promise.reject(new DOMException('cannot suspend', 'InvalidStateError'))
   }
 }

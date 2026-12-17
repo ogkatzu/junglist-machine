@@ -34,7 +34,8 @@ export async function renderWav(
   const { signal, onProgress } = opts
   if (signal?.aborted) throw abortError()
   const plan = planRange(song, range)
-  const lastEnd = plan.reduce((m, h) => Math.max(m, h.end), 0)
+  // each sound runs FADE_OUT past its cut, as it does live
+  const lastEnd = plan.reduce((m, h) => Math.max(m, h.end + FADE_OUT), 0)
   const seconds = range.seconds + Math.min(MAX_TAIL, Math.max(0, lastEnd - range.seconds))
   const length = Math.max(1, Math.round(seconds * RATE))
   const ctx = (opts.makeContext ?? ((c, l, r) => new OfflineAudioContext(c, l, r)))(2, length, RATE)
@@ -45,13 +46,15 @@ export async function renderWav(
     src.buffer = hit.reverse ? backward : buffer
     src.playbackRate.value = hit.rate
     const g = ctx.createGain()
+    // like Tone live: fade in from the start, and fade out from the cut, stopping once the fade is done
+    const cut = Math.max(end, time + FADE_IN)
     g.gain.setValueAtTime(0, time)
     g.gain.linearRampToValueAtTime(hit.gain, time + FADE_IN)
-    g.gain.setValueAtTime(hit.gain, Math.max(time + FADE_IN, end - FADE_OUT))
-    g.gain.linearRampToValueAtTime(0, end)
+    g.gain.setValueAtTime(hit.gain, cut)
+    g.gain.linearRampToValueAtTime(0, cut + FADE_OUT)
     src.connect(g).connect(ctx.destination)
     src.start(time, hit.offset)
-    src.stop(end)
+    src.stop(cut + FADE_OUT)
   }
 
   // pause the render at even points to move the meter; points too close together share one pause
@@ -67,25 +70,25 @@ export async function renderWav(
     const frame = Math.floor((k / METER) * length / BLOCK) * BLOCK
     if (frame > 0 && frame < length) points.set(frame, k)
   }
-  for (const [frame, k] of points) {
-    void ctx.suspend(frame / RATE).then(() => {
-      show(k)
-      return ctx.resume()
-    })
+  // some browsers (Firefox) can't pause an offline render: their meter fills at the end
+  if (typeof ctx.suspend === 'function') {
+    for (const [frame, k] of points) {
+      // half a sample in, so the browser's rounding down lands on the intended block
+      ctx
+        .suspend((frame + 0.5) / RATE)
+        .then(() => {
+          show(k)
+          return ctx.resume()
+        })
+        .catch(() => {}) // a refused pause point only costs a meter step
+    }
   }
 
-  let onAbort = () => {}
-  const aborted = new Promise<never>((_, reject) => {
-    onAbort = () => reject(abortError())
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
-  try {
-    const out = await Promise.race([ctx.startRendering(), aborted])
-    show(METER)
-    const channels = [out.getChannelData(0), out.getChannelData(out.numberOfChannels > 1 ? 1 : 0)]
-    normalize(channels)
-    return { wav: encodeWav(channels, RATE), range, seconds }
-  } finally {
-    signal?.removeEventListener('abort', onAbort)
-  }
+  // an offline render can't be stopped: a cancelled one still runs to its end, and only then gives up
+  const out = await ctx.startRendering()
+  if (signal?.aborted) throw abortError()
+  show(METER)
+  const channels = [out.getChannelData(0), out.getChannelData(out.numberOfChannels > 1 ? 1 : 0)]
+  normalize(channels)
+  return { wav: encodeWav(channels, RATE), range, seconds }
 }

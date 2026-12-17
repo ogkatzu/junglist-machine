@@ -139,3 +139,28 @@ test('the typed file name survives a view switch and resets when the project is 
   fireEvent.keyDown(screen.getByRole('dialog', { name: 'Projects' }), { key: 'Escape' })
   expect(screen.getByRole('textbox', { name: 'File name' })).toHaveValue('Rinse')
 })
+
+test('after a project switch, RENDER waits until the cancelled render has really finished', async () => {
+  await withBreak()
+  stage('EXPORT')
+  let finish!: () => void
+  // like a real offline render: abort can't stop it, it only gives up once it's done
+  fake.render.mockImplementation(
+    (_s: Song, _b: AudioBuffer, opts: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        finish = () => reject(opts.signal.aborted ? new DOMException('x', 'AbortError') : new Error('?'))
+      }),
+  )
+  fireEvent.click(renderKey())
+  fireEvent.click(screen.getByRole('button', { name: /^Projects: / }))
+  fireEvent.click(screen.getByRole('button', { name: 'NEW' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Projects' })).not.toBeInTheDocument())
+  await userEvent.upload(screen.getByLabelText('Choose a break file'), new File([new Uint8Array([3])], 'b.wav', { type: 'audio/wav' }))
+  await screen.findByRole('img', { name: /Break waveform/ })
+  stage('EXPORT')
+  expect(renderKey()).toBeDisabled()
+  await act(async () => finish())
+  expect(renderKey()).toBeEnabled()
+  expect(fake.download).not.toHaveBeenCalled()
+  expect(screen.queryByText(/Couldn't render/)).not.toBeInTheDocument()
+})

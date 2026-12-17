@@ -4,16 +4,16 @@ import { planRange } from './planner'
 import { renderRange } from '../model/renderRange'
 import { applySongAction } from '../state/songReducer'
 import { createSong } from '../model/song'
-import { FakeOfflineContext, fakeAudioBuffer } from '../test/fakeAudio'
+import { FakeOfflineContext, NoSuspendOfflineContext, RefusingOfflineContext, fakeAudioBuffer } from '../test/fakeAudio'
 import { amenSong, arrangedSong } from '../test/songs'
 
 const RATE = 44100
 const breakBuffer = (rate = 44100) => fakeAudioBuffer(new Float32Array(Math.round(7.03 * rate)), rate)
 
-function setup() {
+function setup(Ctx: typeof FakeOfflineContext = FakeOfflineContext) {
   const made: FakeOfflineContext[] = []
   const makeContext = vi.fn((ch: number, len: number, rate: number) => {
-    const c = new FakeOfflineContext(ch, len, rate)
+    const c = new Ctx(ch, len, rate)
     made.push(c)
     return c as unknown as OfflineAudioContext
   })
@@ -27,7 +27,7 @@ test('the file is the music plus a tail until the last hit ends, at most 2 s', a
   if (range.kind === 'none') throw new Error('expected a range')
   const plan = planRange(s, range)
   const lastEnd = Math.max(...plan.map((h) => h.end))
-  const tail = Math.min(2, Math.max(0, lastEnd - range.seconds))
+  const tail = Math.min(2, Math.max(0, lastEnd + 0.004 - range.seconds))
   const r = await renderWav(s, breakBuffer(), { makeContext })
   expect(made[0].numberOfChannels).toBe(2)
   expect(made[0].sampleRate).toBe(RATE)
@@ -47,17 +47,20 @@ test('every planned hit is one source: same time, offset, speed and cut', async 
   ctx.sources.forEach((src, i) => {
     const h = plan[i]
     expect(src.starts).toEqual([[h.time, h.hit.offset]])
-    expect(src.stops).toEqual([h.end])
+    // like Tone live: the 4 ms fade starts at the cut, and the sound stops when it's done
+    expect(src.stops).toEqual([h.end + 0.004])
     expect(src.playbackRate.value).toBe(h.hit.rate)
     expect(src.buffer === buf).toBe(!h.hit.reverse)
   })
-  // fade in over 1 ms, out over the last 4 ms
+  // fade in over 1 ms; fade out over 4 ms starting at the cut, as Tone does live
   const g = ctx.sources[0].gain
   const h = plan[0]
-  expect(g[0]).toEqual(['set', 0, h.time])
-  expect(g[1]).toEqual(['ramp', h.hit.gain, h.time + 0.001])
-  expect(g[g.length - 1]).toEqual(['ramp', 0, h.end])
-  expect(g[g.length - 2][2]).toBeCloseTo(h.end - 0.004, 9)
+  expect(g).toEqual([
+    ['set', 0, h.time],
+    ['ramp', h.hit.gain, h.time + 0.001],
+    ['set', h.hit.gain, h.end],
+    ['ramp', 0, h.end + 0.004],
+  ])
 })
 
 test('a 48 kHz break renders with the same timing and pitch as a 44.1 kHz one', async () => {
@@ -100,7 +103,48 @@ test('progress counts 1 to 12, pausing on whole render blocks', async () => {
   const onProgress = vi.fn()
   await renderWav(amenSong(), breakBuffer(), { makeContext, onProgress })
   expect(onProgress.mock.calls.map((c) => c[0])).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-  for (const t of made[0].suspends) expect(Math.round(t * RATE) % 128).toBe(0)
+  // the browser floors a pause time to its block, so each must land inside the intended one
+  for (const t of made[0].suspends) expect(Math.floor(t * RATE) % 128).toBeLessThan(1)
+  expect(new Set(made[0].suspends.map((t) => Math.floor((t * RATE) / 128))).size).toBe(made[0].suspends.length)
+})
+
+test('a browser that cannot pause a render (Firefox) still exports, filling the meter at the end', async () => {
+  const { makeContext } = setup(NoSuspendOfflineContext)
+  const onProgress = vi.fn()
+  const r = await renderWav(amenSong(), breakBuffer(), { makeContext, onProgress })
+  expect(r.wav.byteLength).toBeGreaterThan(44)
+  expect(onProgress.mock.calls.map((c) => c[0])).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+})
+
+test('pause points the browser refuses are ignored, not thrown', async () => {
+  const { makeContext } = setup(RefusingOfflineContext)
+  const onProgress = vi.fn()
+  await expect(renderWav(amenSong(), breakBuffer(), { makeContext, onProgress })).resolves.toBeTruthy()
+  await new Promise((r) => setTimeout(r, 0))
+  expect(onProgress).toHaveBeenLastCalledWith(12)
+})
+
+test('a cancelled render settles only once the browser has finished with it', async () => {
+  let open!: () => void
+  const { made, makeContext } = setup()
+  const ctl = new AbortController()
+  const settled = vi.fn()
+  const p = renderWav(amenSong(), breakBuffer(), {
+    makeContext: (c, l, r) => {
+      const ctx = makeContext(c, l, r)
+      made[0].gate = new Promise((res) => (open = res))
+      return ctx
+    },
+    signal: ctl.signal,
+  }).catch((e: Error) => {
+    settled(e.name)
+  })
+  ctl.abort()
+  await new Promise((r) => setTimeout(r, 0))
+  expect(settled).not.toHaveBeenCalled()
+  open()
+  await p
+  expect(settled).toHaveBeenCalledWith('AbortError')
 })
 
 test('aborting stops the progress and rejects', async () => {

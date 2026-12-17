@@ -284,10 +284,9 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   async function switchTo(id: string, opened: Song, written: boolean) {
     stop()
     recover() // a failure belonged to the project being left
-    // a render belongs to the project being left: cancel it, and forget how the last one went
+    // a render belongs to the project being left: cancel it, and forget how the last one went. It can't be
+    // stopped mid-way, so RENDER stays down until it has run out (renderExport's finally lets it go)
     rendering.current?.abort()
-    rendering.current = null
-    setProgress(null)
     setLastExport(null)
     setExportError(null)
     setPickedSlice(null)
