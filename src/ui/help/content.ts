@@ -148,7 +148,7 @@ export const AREAS: HelpArea[] = [
       { id: 'key-arrows', name: 'ARROWS', keys: [kbd('←'), kbd('→')], text: 'Pick the step before or after.' },
       { id: 'key-delete', name: 'DELETE', keys: [kbd('DELETE')], text: 'Clears the picked step.' },
       { id: 'key-m', name: 'M', keys: [kbd('M')], text: 'Mutes or unmutes the picked step.' },
-      { id: 'key-pads', name: '1–8 · Q–I', keys: [kbd('1'), kbd('8'), kbd('Q'), kbd('I')], text: 'Hear slices 1 to 16, and put that slice on the picked step.' },
+      { id: 'key-pads', name: '1–8 · Q–I', keys: [kbd('1–8'), kbd('Q–I')], text: 'Hear slices 1 to 16, and put that slice on the picked step.' },
       { id: 'key-help', name: '?', keys: [kbd('?')], text: 'Opens and closes HELP.' },
       { id: 'key-esc', name: 'ESC', keys: [kbd('ESC')], text: 'Closes HELP or PROJECTS, or the SHOW ME strip.' },
     ],

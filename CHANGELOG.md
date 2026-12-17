@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17 — Help
+
+### Added
+- HELP key in the header, beside the JM-01 badge, and the **?** key: a HELP plate over the machine.
+- GUIDE: five short steps from nothing to a WAV (LOAD, CHOP, GROOVE, ARRANGE, EXPORT).
+- CONTROLS: every key, fader, field and strip on the panel, area by area, in plain words, plus the keyboard shortcuts.
+- SHOW ME on every guide step and control: HELP steps aside, a red frame blinks around the control on the real panel (switching to ARRANGE or EXPORT if that's where it lives), and a strip at the bottom repeats what it does, with BACK TO HELP and OK.
+- HELP reopens where you left it.
+- A check in the test suite that fails when a control on the panel has no help entry, so the help can't fall behind as the machine grows.
+
 ## [0.6.0] - 2026-12-17 — Export
 
 ### Added

@@ -144,3 +144,19 @@ test('the panel keyboard works while the strip shows', async () => {
   fireEvent.keyDown(document.body, { key: ' ', code: 'Space' })
   expect(fake.play).toHaveBeenCalledTimes(1)
 })
+
+test('the strip moves to the top when the control sits low on the machine', async () => {
+  await withBreak()
+  const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.classList.contains('app')) return rect(0, 900)
+    if (this.getAttribute('data-help') === 'bar-keys') return rect(840, 50)
+    return rect(100, 20)
+  })
+  showMe('STEPS', 'BAR')
+  expect(strip()).toHaveClass('top')
+  fireEvent.click(within(strip()!).getByRole('button', { name: 'OK' }))
+  showMe('GROOVES', 'GROOVES')
+  expect(strip()).not.toHaveClass('top')
+  vi.restoreAllMocks()
+})

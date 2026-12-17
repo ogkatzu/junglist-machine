@@ -36,16 +36,16 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .sect{display:flex;align-items:center;gap:10px;font-size:10px;letter-spacing:.24em;color:var(--silk);white-space:nowrap}
 .sect::before,.sect::after{content:'';flex:1;height:1px;background:var(--silk);opacity:.8}
 /* brand */
-.brand{display:flex;align-items:center;padding-bottom:2px;gap:22px;border-bottom:1px solid var(--chassis-lo);box-shadow:0 1px 0 var(--chassis-hi)}
-.wm{position:relative;white-space:nowrap;font-size:21px;letter-spacing:.2em;color:#22102a;padding:9px 40px 8px;
+.brand{display:flex;align-items:center;padding-bottom:2px;gap:12px;border-bottom:1px solid var(--chassis-lo);box-shadow:0 1px 0 var(--chassis-hi)}
+.wm{position:relative;white-space:nowrap;font-size:21px;letter-spacing:.2em;color:#22102a;padding:9px 22px 8px;
   background:linear-gradient(180deg,#fbfbfe 0%,#d2d2dc 42%,#9c9cab 52%,#c9c9d4 78%,#e9e9f0 100%);
   box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #5c5c68,0 0 0 2px #2a0c30,0 4px 0 2px #1c0820;
   text-shadow:0 1px 0 rgba(255,255,255,.7)}
 .wm .screw{top:50%;margin-top:-6px;width:10px;height:10px}.wm .screw::after{top:4px}
-.wm .screw.l{left:13px}.wm .screw.r{right:13px}
+.wm .screw.l{left:7px}.wm .screw.r{right:7px}
 .model{display:flex;align-items:baseline;gap:14px}
 .model b{padding:4px 12px 3px;color:#1f140a;background:linear-gradient(180deg,#efe0bf,#CDB083 55%,#a88d5e);box-shadow:inset 1px 1px 0 #fff3d6,inset -1px -1px 0 #6b5636,0 0 0 2px #2a0c30,0 3px 0 2px #1c0820;text-shadow:0 1px 0 rgba(255,255,255,.5)!important}
-.stages{margin-left:auto;display:flex;gap:6px;align-items:flex-end;padding-bottom:4px}
+.stages{margin-left:auto;display:flex;gap:4px;align-items:flex-end;padding-bottom:4px}
 .stages .kwrap{gap:4px}
 .kwrap.stage.cur .cap{background:linear-gradient(var(--cap-sel-hi),var(--cap-sel) 40%,var(--cap-sel-lo));box-shadow:inset 2px 2px 0 var(--cap-sel-hi),inset -2px -2px 0 var(--cap-sel-lo),0 4px 0 #0a1050}
 .model .lab{color:#9fb0ff;letter-spacing:.3em}
@@ -56,7 +56,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   background:linear-gradient(#4a4452,#2c2732 70%,#1d1a22);box-shadow:inset 2px 2px 0 #5e5868,inset -2px -2px 0 #141118,0 3px 0 #0b090d}
 .projkey:active .cap{transform:translateY(2px);box-shadow:inset 2px 2px 0 #3d3846,0 1px 0 #0b090d}
 .projkey:focus-visible{outline:2px solid var(--silk);outline-offset:2px}
-.savestate{margin-left:-12px;white-space:nowrap;font:500 10px 'IBM Plex Mono',monospace;letter-spacing:.14em;color:var(--dim)}
+.savestate{margin-left:-4px;white-space:nowrap;font:500 10px 'IBM Plex Mono',monospace;letter-spacing:.14em;color:var(--dim)}
 .savestate.off{color:var(--led-on)}
 /* PROJECTS: a raised plate over the main area */
 .projshade{position:absolute;inset:0;z-index:20;background:rgba(11,4,16,.6)}
@@ -300,8 +300,7 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 .xdeck>.strip,.xtape>.strip{margin:0 0 4px}
 .xdeck{padding-top:12px}
 /* HELP: a plate over the machine, like PROJECTS (mockup: .superpowers/brainstorm/43319-1797532099/content/help-layout-v2.html). No text under 11px. */
-.helpkey{margin-left:-8px}
-.helpkey .key .cap{min-width:0;font-size:11px;letter-spacing:.14em}
+.helpkey .key .cap{min-width:0;padding:0 8px;font-size:11px;letter-spacing:.1em}
 .helpshade{position:absolute;inset:0;z-index:20;background:rgba(11,4,16,.72)}
 .helppanel{position:absolute;top:96px;left:50%;width:980px;height:680px;margin-left:-490px;padding:16px 24px 20px;outline:none;display:flex;flex-direction:column;
   background:repeating-linear-gradient(0deg,rgba(255,255,255,.028) 0 1px,transparent 1px 3px),linear-gradient(180deg,#7B3383 0%,#5E2264 40%,#4E1A55 75%,#3F1346 100%);
@@ -344,6 +343,7 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 @media (prefers-reduced-motion:reduce){.showme{animation:none}}
 .showmestrip{position:absolute;left:34px;right:34px;bottom:24px;z-index:15;display:flex;align-items:center;gap:18px;padding:12px 18px;background:#000;
   box-shadow:inset 2px 2px 0 #000,inset -2px -2px 0 var(--chassis-hi),0 0 0 2px #1c0820,6px 6px 0 rgba(0,0,0,.5)}
+.showmestrip.top{bottom:auto;top:150px}
 .showmename{flex:none;font-weight:400;font-size:13px;letter-spacing:.2em;color:var(--led-on)}
 .showmetext{flex:1;font:500 13px/1.5 'IBM Plex Mono',monospace;color:var(--label)}
 .showmenote{display:block;font-size:12px;letter-spacing:.08em;color:var(--silk)}

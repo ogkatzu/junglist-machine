@@ -57,6 +57,7 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - _none yet_
 
 ## ✅ Done
+- [x] v0.7 Help — built on `v0.7-help` (on top of v0.6), not pushed; PR waits on the owner (HELP plate, GUIDE, CONTROLS, SHOW ME, help-coverage test)
 - [x] v0.6 Export — PR open (WAV render from the EXPORT stage; EXPORT FILE asks for a name)
 - [x] v0.5.1 Starter breaks — merged (PR #6), tagged v0.5.1
 - [x] v0.5 Arrange — merged (PR #5), tagged v0.5.0
