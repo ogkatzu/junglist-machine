@@ -299,3 +299,42 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 .xerr{color:var(--led-on)}
 .xdeck>.strip,.xtape>.strip{margin:0 0 4px}
 .xdeck{padding-top:12px}
+/* HELP: a plate over the machine, like PROJECTS (mockup: .superpowers/brainstorm/43319-1797532099/content/help-layout-v2.html). No text under 11px. */
+.helpkey{margin-left:-8px}
+.helpkey .key .cap{min-width:0;font-size:11px;letter-spacing:.14em}
+.helpshade{position:absolute;inset:0;z-index:20;background:rgba(11,4,16,.72)}
+.helppanel{position:absolute;top:96px;left:50%;width:980px;height:680px;margin-left:-490px;padding:16px 24px 20px;outline:none;display:flex;flex-direction:column;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.028) 0 1px,transparent 1px 3px),linear-gradient(180deg,#7B3383 0%,#5E2264 40%,#4E1A55 75%,#3F1346 100%);
+  box-shadow:inset 2px 2px 0 var(--chassis-hi),inset -2px -2px 0 var(--chassis-lo),0 0 0 2px #1c0820,10px 10px 0 rgba(0,0,0,.55)}
+.helppanel .screw.tl{top:8px;left:8px}.helppanel .screw.tr{top:8px;right:8px}
+.helppanel .key .cap{font-size:11px;letter-spacing:.14em}
+.helppanel>.strip{margin:0 6px 10px;font-size:11px}
+.helptop{display:flex;align-items:flex-end;gap:16px;margin:0 10px 14px}
+.helpttl{font-size:17px;letter-spacing:.32em;color:var(--silk);text-shadow:1px 1px 0 var(--chassis-lo);padding-bottom:10px}
+.helpcode{font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.14em;color:var(--dim);padding-bottom:12px}
+.helptabs{display:flex;gap:8px;margin-left:18px}
+.helpclose{margin-left:auto}
+.helpsteps{flex:1;list-style:none;display:flex;flex-direction:column;gap:8px;padding:12px;min-height:0}
+.helpstep{display:grid;grid-template-columns:48px 150px 1fr auto;gap:16px;align-items:center;padding:10px 14px;background:rgba(255,255,255,.035);box-shadow:inset 0 -1px 0 rgba(255,255,255,.05)}
+.helpstep .led{justify-self:end}
+.helpsname{font-weight:400;font-size:12px;letter-spacing:.22em;color:var(--label);text-shadow:1px 1px 0 var(--chassis-lo)}
+.helpstep p,.helpentry p{font:500 13px/1.5 'IBM Plex Mono',monospace;color:var(--label)}
+.helpcols{flex:1;display:grid;grid-template-columns:210px 1fr;gap:14px;min-height:0}
+.helpareas{display:flex;flex-direction:column;gap:2px;padding:8px;overflow-y:auto}
+.helparea{font-family:inherit;font-size:11px;letter-spacing:.16em;text-align:left;padding:8px 10px;color:var(--dim);background:none;border:0;cursor:pointer}
+.helparea:hover{color:var(--label);background:#26102b}
+.helparea[aria-pressed=true]{color:#fff;background:var(--cap-sel);box-shadow:inset 1px 1px 0 var(--cap-sel-hi),inset -1px -1px 0 var(--cap-sel-lo)}
+.helparea:focus-visible{outline:2px solid var(--silk);outline-offset:-2px}
+.helpentries{display:flex;flex-direction:column;padding:10px 16px;min-height:0}
+.helpentries>.strip{font-size:11px;margin-bottom:4px;flex:none}
+.helpentries ul{list-style:none;overflow-y:auto;scrollbar-color:var(--chassis-hi) #000}
+.helpentry{display:grid;grid-template-columns:200px 1fr auto;gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid #2a1530}
+.helpkeys{display:flex;flex-wrap:wrap;gap:6px}
+.helpcap{font-size:11px;letter-spacing:.12em;padding:5px 9px;white-space:nowrap;color:#2a1b10;
+  background:linear-gradient(var(--cap-hi),var(--cap) 45%,var(--cap-lo));box-shadow:inset 1px 1px 0 var(--cap-hi),inset -1px -1px 0 var(--cap-lo),0 3px 0 var(--cap-lip)}
+.helpcap.dark{color:var(--label);background:linear-gradient(#4a4452,#2c2732 70%,#1d1a22);box-shadow:inset 1px 1px 0 #5e5868,inset -1px -1px 0 #141118,0 3px 0 #0b090d}
+.helpcap.go{color:#fff;background:linear-gradient(#ff8466,var(--led-on) 40%,#c22e16);box-shadow:inset 1px 1px 0 #ffb19e,inset -1px -1px 0 #8c1c0c,0 3px 0 #5f1307}
+.helpcap.sel{color:#fff;background:linear-gradient(var(--cap-sel-hi),var(--cap-sel) 40%,var(--cap-sel-lo));box-shadow:inset 1px 1px 0 var(--cap-sel-hi),0 3px 0 #0a1050}
+.helptext{font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--silk)}
+.helpkbd{font:600 12px 'IBM Plex Mono',monospace;color:#000;background:var(--label);padding:2px 7px;box-shadow:0 2px 0 var(--dim)}
+.helpshow .key .cap{min-width:0;height:26px}
