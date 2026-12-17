@@ -8,7 +8,7 @@ The panel is styled after a 90s hardware drum machine.
 
 **v0.7.0: Help.** Press **HELP** at the top (or **?**) for a five-step guide and an explanation of every control; **SHOW ME** points at the real key on the panel.
 
-**v0.6.0: Export.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets, program and roll steps by hand, and arrange patterns A, B and C into a whole tune, and export it as a WAV. Your work saves itself, and the app reopens your last project. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
+**v0.6.0: Export.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets, program and roll steps by hand, and arrange patterns A, B and C into a whole tune, and export it as a WAV. Your work saves itself, and the app reopens your last project. See [CHANGELOG.md](CHANGELOG.md) for what each version added and the [board](https://github.com/users/ogkatzu/projects/1) for what's next.
 
 ## Run it
 
@@ -61,7 +61,7 @@ src/
 - [Design spec](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md): what the app is and its phases
 - [design/DESIGN.md](design/DESIGN.md): the visual rules (binding for all UI work)
 - [PRODUCT.md](PRODUCT.md): who it's for and the tone
-- [BOARD.md](BOARD.md): the Kanban board
+- [Board](https://github.com/users/ogkatzu/projects/1): the Kanban board (GitHub Issues + Projects)
 - [docs/superpowers/plans/](docs/superpowers/plans/): implementation plans, one per phase
 - [Rolls & groove presets spec](docs/superpowers/specs/2026-12-15-rolls-groove-presets-design.md): v0.3.0, including drum guessing and the DRUM keys
 - [v0.3.1 polish spec](docs/superpowers/specs/2026-12-15-polish-v0.3.1-design.md): the fixes, REDO, keyboard pads and the design pass

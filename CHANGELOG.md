@@ -1,6 +1,6 @@
 # Changelog
 
-What each version of Junglist Machine added. Newest first. Each phase on the [board](BOARD.md) ships as a minor version.
+What each version of Junglist Machine added. Newest first. Each phase on the [board](https://github.com/users/ogkatzu/projects/1) ships as a minor version.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/) (0.x while the app is taking shape).
 
