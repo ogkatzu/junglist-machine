@@ -1,5 +1,6 @@
 import type { BreakInfo, ChopMode, Slice } from './breakInfo'
 import { emptyPattern, type Pattern, type PatternId } from './pattern'
+import { emptyArrangement, type Arrangement } from './arrangement'
 
 export type NoteName =
   | 'C' | 'C#' | 'D' | 'D#' | 'E' | 'F'
@@ -22,6 +23,8 @@ export interface Song {
   slices: Slice[]
   patterns: Record<PatternId, Pattern>
   current: PatternId
+  /** the song from bar 1: which pattern plays in each bar, section labels, the loop */
+  arrangement: Arrangement
 }
 
 export const TEMPO_MIN = 150
@@ -40,6 +43,7 @@ export function createSong(name = 'Untitled'): Song {
     slices: [],
     patterns: { A: emptyPattern(2), B: emptyPattern(2), C: emptyPattern(2) },
     current: 'A',
+    arrangement: emptyArrangement(),
   }
 }
 
