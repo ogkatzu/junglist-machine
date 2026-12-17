@@ -95,13 +95,14 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
         <i className="screw tr" style={{ ['--r' as string]: '-20deg' }} aria-hidden="true" />
         <div className="strip">PROJECTS</div>
         <div className="projbody">
-          <ul className="projlist recess" aria-label="Projects">
+          <ul className="projlist recess" aria-label="Projects" data-help="project-list">
             {rows.map((r) =>
               editing && r.id === p.currentId ? (
                 <li key={r.id} className="prow cur">
                   <input
                     className="pname-in"
                     aria-label={editing === 'export' ? 'Export file name' : 'Project name'}
+                    data-help={editing === 'export' ? 'export-file' : 'rename'}
                     value={draft}
                     maxLength={NAME_MAX}
                     autoFocus
@@ -122,10 +123,11 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
             )}
           </ul>
           <div className="projkeys">
-            <Key under="NEW" variant="sand" onPress={act(p.onNew)} />
-            <Key under="RENAME" onPress={edit('rename')} />
-            <Key under="DUPLICATE" onPress={act(p.onDuplicate)} />
+            <Key help="new" under="NEW" variant="sand" onPress={act(p.onNew)} />
+            <Key help="rename" under="RENAME" onPress={edit('rename')} />
+            <Key help="duplicate" under="DUPLICATE" onPress={act(p.onDuplicate)} />
             <Key
+              help="delete"
               under={sure ? 'SURE?' : 'DELETE'}
               variant="dark"
               lamp={sure}
@@ -136,8 +138,9 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
               }}
             />
             <span className="projgap" aria-hidden="true" />
-            <Key under="EXPORT FILE" onPress={edit('export')} />
+            <Key help="export-file" under="EXPORT FILE" onPress={edit('export')} />
             <Key
+              help="import-file"
               under="IMPORT FILE"
               onPress={() => {
                 setSure(false)
@@ -149,6 +152,7 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
               type="file"
               accept=".jungle,application/json"
               aria-label="Choose a project file"
+              data-help="import-file"
               className="sr-only"
               tabIndex={-1}
               onChange={(e) => {
@@ -163,7 +167,7 @@ export function ProjectsPanel(p: ProjectsPanelProps) {
           <p className="projnote" role="alert">
             {p.message ?? (p.storageOff ? "This browser isn't keeping your work. Use EXPORT FILE to keep a copy." : '')}
           </p>
-          <Key under="CLOSE" variant="dark" onPress={act(p.onClose)} />
+          <Key help="projects-close" under="CLOSE" variant="dark" onPress={act(p.onClose)} />
         </div>
       </section>
     </div>

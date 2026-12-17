@@ -16,7 +16,7 @@ export function Cartridge({
   const input = useRef<HTMLInputElement>(null)
   const loaded = breakName !== null
   return (
-    <div className="cart plate">
+    <div className="cart plate" data-help="cartridge">
       <div className="strip">BREAK CARTRIDGE</div>
       <div className="slotwell recess">
         <div className={loaded ? 'cartridge' : 'cartridge empty'}>
@@ -31,8 +31,8 @@ export function Cartridge({
         </div>
       </div>
       <div className="cartkeys">
-        <Key label="LOAD" variant="dark" onPress={() => input.current?.click()} />
-        <Key label="EJECT" variant="dark" disabled={!loaded} onPress={onEject} />
+        <Key label="LOAD" variant="dark" help="load" onPress={() => input.current?.click()} />
+        <Key label="EJECT" variant="dark" help="eject" disabled={!loaded} onPress={onEject} />
       </div>
       <input
         ref={input}
@@ -40,6 +40,7 @@ export function Cartridge({
         accept={AUDIO_ACCEPT}
         aria-label="Choose a break file"
         className="sr-only"
+        data-help="load"
         tabIndex={-1}
         onChange={(e) => {
           const f = e.target.files?.[0]

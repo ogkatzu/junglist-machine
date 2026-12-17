@@ -200,6 +200,7 @@ h1.wm{margin:0;font-weight:400;text-transform:uppercase}
 .invite p{font-size:12px;letter-spacing:.08em;line-height:1.6}
 .loaderr{font:500 13px 'IBM Plex Mono',monospace;color:var(--led-on);letter-spacing:.02em}
 canvas.wave{cursor:crosshair;touch-action:none}
+.barkeys{display:contents}
 .barsel-inline{display:inline-flex;align-items:center;gap:6px}
 .mini{width:18px;height:16px;display:inline-grid;place-items:center;font-size:8px;color:var(--label);background:linear-gradient(#4a4452,#2c2732 70%,#1d1a22);box-shadow:inset 1px 1px 0 #5e5868,inset -1px -1px 0 #141118,0 2px 0 #0b090d}
 .mini:disabled{opacity:.35;cursor:default}

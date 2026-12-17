@@ -134,7 +134,7 @@ export const AREAS: HelpArea[] = [
     { id: 'new', name: 'NEW', keys: [sand('NEW')], text: 'Starts a fresh, empty project.' },
     { id: 'rename', name: 'RENAME', keys: [sand('RENAME')], text: 'Gives the open project a new name.' },
     { id: 'duplicate', name: 'DUPLICATE', keys: [sand('DUPLICATE')], text: 'Makes a copy of the open project, to try ideas without losing the original.' },
-    { id: 'delete', name: 'DELETE', keys: [sand('DELETE')], text: 'Deletes the open project. It asks SURE? first.' },
+    { id: 'delete', name: 'DELETE', keys: [dark('DELETE')], text: 'Deletes the open project. It asks SURE? first.' },
     { id: 'export-file', name: 'EXPORT FILE', keys: [sand('EXPORT FILE')], text: 'Saves the project and its break as one .jungle file, to keep a copy or open it on another computer.' },
     { id: 'import-file', name: 'IMPORT FILE', keys: [sand('IMPORT FILE')], text: 'Opens a .jungle file as a project.' },
     { id: 'projects-close', name: 'CLOSE', keys: [dark('CLOSE')], text: 'Closes PROJECTS. Esc does the same.' },
