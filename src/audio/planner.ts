@@ -1,5 +1,6 @@
 import { slotStep } from '../model/arrangement'
-import type { Pattern } from '../model/pattern'
+import { STEPS_PER_BAR, type Pattern } from '../model/pattern'
+import type { RenderRange } from '../model/renderRange'
 import type { Song } from '../model/song'
 import { planHit, rollHits, stepDuration, swingDelay, type Hit } from './hits'
 
@@ -26,4 +27,32 @@ export function songStep(song: Song, bar: number, stepInBar: number): { pattern:
   if (!slot) return null
   const pattern = song.patterns[slot.pattern]
   return { pattern, index: slotStep(slot, pattern.bars, stepInBar) }
+}
+
+/** One hit in an export, in seconds from the start of the file; end is when it stops sounding. */
+export interface TimedHit {
+  time: number
+  end: number
+  hit: Hit
+}
+
+/** Every hit in the range, in order. The break is one voice, so each hit is cut when the next one starts. */
+export function planRange(song: Song, range: RenderRange): TimedHit[] {
+  if (range.kind === 'none') return []
+  const stepSec = stepDuration(song.tempo)
+  const out: TimedHit[] = []
+  for (let n = 0; n < range.bars * STEPS_PER_BAR; n++) {
+    const at =
+      range.kind === 'pattern'
+        ? { pattern: song.patterns[range.pattern], index: n }
+        : songStep(song, range.fromBar + Math.floor(n / STEPS_PER_BAR), n % STEPS_PER_BAR)
+    if (!at) continue
+    const { swing, hits } = stepSound(song, at.pattern, at.index)
+    for (const r of hits) {
+      const time = n * stepSec + swing + r.delay
+      out.push({ time, end: time + r.hit.duration / r.hit.rate, hit: r.hit })
+    }
+  }
+  for (let i = 0; i < out.length - 1; i++) out[i].end = Math.min(out[i].end, out[i + 1].time)
+  return out
 }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { songStep, stepSound } from './planner'
+import { planRange, songStep, stepSound } from './planner'
+import { renderRange } from '../model/renderRange'
 import { stepDuration } from './hits'
 import { amenSong, arrangedSong } from '../test/songs'
 import { applySongAction } from '../state/songReducer'
@@ -55,5 +56,46 @@ describe('songStep', () => {
     s = applySongAction(s, { type: 'setBars', bars: 1 })
     expect(s.arrangement.slots[3]).toEqual({ pattern: 'A', bar: 3 })
     expect(songStep(s, 3, 5)?.index).toBe(5)
+  })
+})
+
+describe('planRange', () => {
+  const step = stepDuration(170)
+
+  test('a pattern: one hit per filled step, each cut by the next', () => {
+    const s = { ...amenSong(), swing: 0 }
+    const hits = planRange(s, renderRange(s))
+    expect(hits).toHaveLength(32)
+    hits.forEach((h, i) => expect(h.time).toBeCloseTo(i * step, 9))
+    for (let i = 0; i < hits.length - 1; i++) expect(hits[i].end).toBeLessThanOrEqual(hits[i + 1].time + 1e-12)
+  })
+
+  test('a short LENGTH ends on its own, before the next hit', () => {
+    const s = applySongAction(amenSong(), { type: 'setStep', index: 0, patch: { length: 0.1 } })
+    const [first, second] = planRange(s, renderRange(s))
+    expect(first.end).toBeCloseTo(first.hit.duration / first.hit.rate, 9)
+    expect(first.end).toBeLessThan(second.time)
+  })
+
+  test('a roll ×2 gives two hits half a step apart', () => {
+    const s = { ...applySongAction(amenSong(), { type: 'setStep', index: 2, patch: { roll: 2 } }), swing: 0 }
+    const hits = planRange(s, renderRange(s))
+    expect(hits[2].time).toBeCloseTo(2 * step, 9)
+    expect(hits[3].time).toBeCloseTo(2.5 * step, 9)
+    expect(hits[4].time).toBeCloseTo(3 * step, 9)
+  })
+
+  test('an empty bar in the song plays nothing but still takes a bar', () => {
+    const s = arrangedSong()
+    const hits = planRange(s, renderRange(s))
+    expect(hits).toHaveLength(17)
+    expect(hits[16].time).toBeCloseTo(32 * step, 9)
+    expect(hits[16].hit.offset).toBeCloseTo((7.03 / 16) * 5, 9)
+  })
+
+  test('a loop over empty bars plays nothing', () => {
+    let s = applySongAction(arrangedSong(), { type: 'setLoop', start: 40, end: 48 })
+    s = applySongAction(s, { type: 'toggleLoop' })
+    expect(planRange(s, renderRange(s))).toEqual([])
   })
 })

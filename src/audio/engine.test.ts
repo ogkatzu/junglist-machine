@@ -64,6 +64,8 @@ import { applySongAction } from '../state/songReducer'
 import { emptyStep, setPatternBars } from '../model/pattern'
 import { stepDuration } from './hits'
 import { amenSong, arrangedSong } from '../test/songs'
+import { planRange } from './planner'
+import { renderRange } from '../model/renderRange'
 
 function scheduledClick(): (time: number) => void {
   const calls = fake.transport.scheduleRepeat.mock.calls as unknown as [(t: number) => void][]
@@ -440,6 +442,24 @@ describe('song mode', () => {
     return { engine, tick, steps, ended }
   }
   const offsets = () => fake.sources.map((x) => x.start.mock.calls[0][1] as number)
+
+  test('one pass of the song sounds exactly like the export plan: same starts, same cuts', async () => {
+    let song = applySongAction(arranged(), { type: 'setStep', index: 1, patch: { roll: 3 } })
+    song = applySongAction(song, { type: 'setStep', index: 4, patch: { length: 0.2 } })
+    song = { ...song, swing: 0.2 }
+    const { tick } = await playingSong(song)
+    const stepSec = stepDuration(song.tempo)
+    for (let n = 0; n < 48; n++) tick(n * stepSec)
+    const plan = planRange(song, renderRange(song))
+    expect(fake.sources).toHaveLength(plan.length)
+    fake.sources.forEach((src, i) => {
+      const [time, offset, dur] = src.start.mock.calls[0] as number[]
+      expect(time).toBeCloseTo(plan[i].time, 6)
+      expect(offset).toBeCloseTo(plan[i].hit.offset, 6)
+      const end = src.stop.mock.calls.length ? (src.stop.mock.calls[0][0] as number) : time + dur
+      expect(end).toBeCloseTo(plan[i].end, 6)
+    })
+  })
 
   test('plays each bar from its own pattern; an empty bar is silent but still lights', async () => {
     const { tick, steps } = await playingSong()
