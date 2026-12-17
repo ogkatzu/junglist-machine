@@ -33,17 +33,25 @@ describe('Cartridge', () => {
 
 describe('EmptyWindow', () => {
   test('invites you to drop a break and shows an error', () => {
-    render(<EmptyWindow error="x went wrong" onLoadFile={vi.fn()} />)
+    render(<EmptyWindow error="x went wrong" onLoadFile={vi.fn()} onStarter={vi.fn()} />)
     expect(screen.getByText(/Drop a drum break here to start/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('x went wrong')
   })
 
   test('dropping a file loads it', () => {
     const onLoadFile = vi.fn()
-    render(<EmptyWindow error={null} onLoadFile={onLoadFile} />)
+    render(<EmptyWindow error={null} onLoadFile={onLoadFile} onStarter={vi.fn()} />)
     const f = wav()
     fireEvent.drop(screen.getByTestId('drop-target'), { dataTransfer: { files: [f] } })
     expect(onLoadFile).toHaveBeenCalledWith(f)
+  })
+
+  test('offers the starter breaks', () => {
+    const onStarter = vi.fn()
+    render(<EmptyWindow error={null} onLoadFile={vi.fn()} onStarter={onStarter} />)
+    expect(screen.getByText('or start with:')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'AMEN 170' }))
+    expect(onStarter).toHaveBeenCalledWith('amen-170.wav')
   })
 })
 

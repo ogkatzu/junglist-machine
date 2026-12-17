@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { detectOnsets } from './audio/analysis/onsets'
 import { createToneEngine, type AudioEngine } from './audio/engine'
+import { starterUrl } from './audio/starters'
 import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakBytes, decodeBreakFile, kindsFor, mono } from './audio/load'
 import { audioId } from './model/sanitize'
 import { chopEqual, slicesFromOnsets, type BreakInfo, type ChopMode } from './model/breakInfo'
@@ -170,6 +171,20 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     } catch (e) {
       setError(e instanceof BreakLoadError ? e.message : 'Something went wrong loading that file. Try another one.')
     }
+  }
+
+  /** A built-in break: fetched from the site, then loaded exactly like a dropped file. */
+  async function loadStarter(file: string) {
+    setError(null)
+    let f: File
+    try {
+      const res = await fetch(starterUrl(file))
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      f = new File([await res.blob()], file, { type: 'audio/wav' })
+    } catch {
+      return setError("Couldn't load that break. Check your connection and try again.")
+    }
+    await loadFile(f)
   }
 
   function chop(mode: ChopMode) {
@@ -405,7 +420,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
                 />
               </>
             ) : (
-              <EmptyWindow error={error} onLoadFile={(f) => void loadFile(f)} />
+              <EmptyWindow error={error} onLoadFile={(f) => void loadFile(f)} onStarter={(f) => void loadStarter(f)} />
             )}
           </div>
           <SlicePanel
