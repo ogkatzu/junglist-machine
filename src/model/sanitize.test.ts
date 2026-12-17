@@ -1,5 +1,6 @@
 import { chopEqual } from './breakInfo'
 import { emptyPattern, updateStep } from './pattern'
+import { paintBars, setLoop, setSection, toggleLoop } from './arrangement'
 import { audioId, sanitizeSong } from './sanitize'
 import { createSong, type Song } from './song'
 
@@ -11,6 +12,7 @@ const good = (): Song => {
     slices: chopEqual(7.03, 16).map((x, i) => ({ ...x, kind: i % 2 ? 's' : 'k', ...(i === 3 ? { manual: true as const } : {}) })),
     patterns: { A: { ...updateStep(emptyPattern(2), 0, { slice: 3, roll: 2 }), preset: 'two-step' }, B: emptyPattern(1), C: emptyPattern(4) },
     current: 'B',
+    arrangement: toggleLoop(setLoop(setSection(paintBars(s.arrangement, 0, 3, 'A', 2), 0, 'intro'), 0, 4)),
   }
 }
 const raw = (s: unknown) => JSON.parse(JSON.stringify(s))
@@ -69,4 +71,23 @@ test('audioId names bytes by their contents', async () => {
   expect(await audioId(a)).toBe(await audioId(new Uint8Array([1, 2, 3]).buffer))
   expect(await audioId(a)).not.toBe(await audioId(b))
   expect(await audioId(a)).toMatch(/^[0-9a-f]{64}$/)
+})
+
+test('a song saved before arranging gets an empty arrangement', () => {
+  const { arrangement: _a, ...old } = raw(createSong())
+  expect(sanitizeSong(old)!.arrangement).toEqual(createSong().arrangement)
+})
+
+test('a broken arrangement is repaired', () => {
+  const s = raw(good())
+  s.arrangement.slots = Array.from({ length: 9999 }, (_, i) => (i === 0 ? { pattern: 'Z', bar: 0 } : i === 1 ? { pattern: 'A', bar: Number.NaN } : i === 2 ? { pattern: 'B', bar: -1 } : i === 3 ? { pattern: 'C', bar: 2 } : null))
+  s.arrangement.sections = [{ bar: 40, name: 'drop' }, { bar: 2, name: 'intro' }, { bar: 40, name: 'outro' }, { bar: 500, name: 'drop' }, { bar: 3, name: 'party' }]
+  s.arrangement.loop = { start: 8, end: 8, on: true }
+  const a = sanitizeSong(s)!.arrangement
+  expect(a.slots).toHaveLength(128)
+  expect(a.slots.slice(0, 4)).toEqual([null, null, null, { pattern: 'C', bar: 2 }])
+  expect(a.sections).toEqual([{ bar: 2, name: 'intro' }, { bar: 40, name: 'drop' }])
+  expect(a.loop).toBeNull()
+  s.arrangement = 'nope'
+  expect(sanitizeSong(s)!.arrangement).toEqual(createSong().arrangement)
 })

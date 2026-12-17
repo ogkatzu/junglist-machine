@@ -1,3 +1,4 @@
+import { ARRANGE_BARS, emptyArrangement, SECTION_NAMES, type Arrangement, type SectionName, type Slot } from './arrangement'
 import type { BreakInfo, ChopMode, Slice, SliceKind } from './breakInfo'
 import { originalTempo } from './breakInfo'
 import { emptyStep, STEPS_PER_BAR, type GrooveId, type Pattern, type PatternBars, type PatternId, type Roll, type Step } from './pattern'
@@ -66,6 +67,34 @@ function patternFrom(v: unknown, sliceCount: number): Pattern {
   return out
 }
 
+function arrangementFrom(v: unknown): Arrangement {
+  const d = emptyArrangement()
+  if (!isRec(v)) return d
+  const given = Array.isArray(v.slots) ? v.slots : []
+  const slots = d.slots.map((_, i): Slot | null => {
+    const s = given[i]
+    return isRec(s) && IDS.includes(s.pattern as PatternId) && num(s.bar) && Number.isInteger(s.bar) && s.bar >= 0 && s.bar < 4
+      ? { pattern: s.pattern as PatternId, bar: s.bar }
+      : null
+  })
+  const seen = new Set<number>()
+  const sections = (Array.isArray(v.sections) ? v.sections : [])
+    .filter((s): s is { bar: number; name: SectionName } => {
+      if (!isRec(s) || !num(s.bar) || !Number.isInteger(s.bar) || s.bar < 0 || s.bar >= ARRANGE_BARS) return false
+      if (!SECTION_NAMES.includes(s.name as SectionName) || seen.has(s.bar)) return false
+      seen.add(s.bar)
+      return true
+    })
+    .map((s) => ({ bar: s.bar, name: s.name }))
+    .sort((x, y) => x.bar - y.bar)
+  const l = isRec(v.loop) ? v.loop : null
+  const loop =
+    l && num(l.start) && num(l.end) && Number.isInteger(l.start) && Number.isInteger(l.end) && l.start >= 0 && l.end <= ARRANGE_BARS && l.end > l.start
+      ? { start: l.start, end: l.end, on: l.on === true }
+      : null
+  return { slots, sections, loop }
+}
+
 /**
  * A song read from storage or a file, checked field by field. Wrong or out-of-range values
  * become safe defaults; a song that cannot be made sense of is refused with null.
@@ -91,6 +120,7 @@ export function sanitizeSong(raw: unknown): Song | null {
     slices,
     patterns: { A: patternFrom(patterns.A, slices.length), B: patternFrom(patterns.B, slices.length), C: patternFrom(patterns.C, slices.length) },
     current: oneOf(raw.current, IDS, 'A'),
+    arrangement: arrangementFrom(raw.arrangement),
   }
 }
 

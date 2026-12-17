@@ -129,7 +129,7 @@ test('a message, like a refused import, is shown', () => {
 
 test('the header name is a key that opens the panel, with the save readout beside it', () => {
   const onProjects = vi.fn()
-  render(<Header projectName="Night Bus" saveStatus="saving" onProjects={onProjects} />)
+  render(<Header projectName="Night Bus" saveStatus="saving" onProjects={onProjects} view="steps" onView={vi.fn()} />)
   fireEvent.click(screen.getByRole('button', { name: 'Projects: NIGHT BUS' }))
   expect(onProjects).toHaveBeenCalled()
   expect(screen.getByText('NIGHT BUS ▾')).toBeInTheDocument()

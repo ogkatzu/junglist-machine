@@ -13,6 +13,7 @@ import {
 } from '../model/pattern'
 import { clampTempo, type Song } from '../model/song'
 import { mulberry32, vary } from '../model/vary'
+import { clearBars, paintBars, setLoop, setSection, toggleLoop, type Arrangement, type SectionName } from '../model/arrangement'
 import { initHistory, push, redo, undo, type History } from './history'
 import { dealGroove, fillGroove, type GrooveId } from '../model/grooves'
 
@@ -32,6 +33,12 @@ export type SongAction =
   | { type: 'setTempo'; bpm: number }
   | { type: 'setSwing'; swing: number }
   | { type: 'rename'; name: string }
+  /** one press or drag on the arrangement, painting the current pattern */
+  | { type: 'paintBars'; from: number; to: number }
+  | { type: 'clearBars'; from: number; to: number }
+  | { type: 'setSection'; bar: number; name: SectionName | null }
+  | { type: 'setLoop'; start: number; end: number }
+  | { type: 'toggleLoop' }
   /** opens another song: replaces the present and starts undo history afresh */
   | { type: 'reset'; song: Song }
   | { type: 'undo' }
@@ -39,6 +46,8 @@ export type SongAction =
 
 const HAND_SET_TOLERANCE_SEC = 0.02
 export const NAME_MAX = 32
+
+const withArrangement = (s: Song, arrangement: Arrangement): Song => (arrangement === s.arrangement ? s : { ...s, arrangement })
 
 const withCurrent = (s: Song, f: (p: Pattern) => Pattern): Song => {
   const next = f(s.patterns[s.current])
@@ -121,6 +130,16 @@ export function applySongAction(s: Song, a: SongAction): Song {
       const swing = Math.round(Math.min(0.3, Math.max(0, Number.isFinite(a.swing) ? a.swing : s.swing)) * 100) / 100
       return swing === s.swing ? s : { ...s, swing }
     }
+    case 'paintBars':
+      return withArrangement(s, paintBars(s.arrangement, a.from, a.to, s.current, s.patterns[s.current].bars))
+    case 'clearBars':
+      return withArrangement(s, clearBars(s.arrangement, a.from, a.to))
+    case 'setSection':
+      return withArrangement(s, setSection(s.arrangement, a.bar, a.name))
+    case 'setLoop':
+      return withArrangement(s, setLoop(s.arrangement, a.start, a.end))
+    case 'toggleLoop':
+      return withArrangement(s, toggleLoop(s.arrangement))
     case 'rename': {
       const name = a.name.trim().slice(0, NAME_MAX)
       return !name || name === s.name ? s : { ...s, name }

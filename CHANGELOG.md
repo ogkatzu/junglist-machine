@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17 — Arrange
+
+### Added
+- ARRANGE key in the header: the step grid swaps for the arrangement, 128 bars in 4 rows of 32. CHOP+GROOVE swaps back.
+- Paint bars with the lit pattern: press a bar to place a whole pattern there (A1 A2 for a 2-bar A), or drag to paint along. Press or drag over the same pattern to clear.
+- Section labels above the bars: press to cycle INTRO, DROP, BREAKDOWN, OUTRO, none.
+- Loop bracket: drag along the thin row above the bars to set a range; the LOOP key turns it on and off.
+- With ARRANGE lit, START plays the song from bar 1 (or the loop start) and stops after the last painted bar. A lamp lights the bar that is playing.
+- The arrangement saves, undoes and travels in `.jungle` files like everything else.
+
 ## [0.4.0] - 2026-12-17 — Save
 
 ### Added
@@ -95,7 +105,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Audio engine with play, stop and tempo (Space starts and stops).
 - Metronome click at 170 BPM.
 
-[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.2.0...v0.3.0

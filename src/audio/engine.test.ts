@@ -434,3 +434,127 @@ test('a NaN tempo never reaches the transport', () => {
   engine.setTempo(NaN)
   expect(fake.transport.bpm.value).toBe(170)
 })
+
+describe('song mode', () => {
+  const SLICE = 7.03 / 16
+  /** A = the break in order; B starts on slice 5; bar 1 = A, bar 2 = empty, bar 3 = B */
+  const arranged = () => {
+    let s = amenSong()
+    s = applySongAction(s, { type: 'setPattern', id: 'B' })
+    s = applySongAction(s, { type: 'setBars', bars: 1 })
+    s = applySongAction(s, { type: 'setStep', index: 0, patch: { slice: 5 } })
+    s = applySongAction(s, { type: 'paintBars', from: 2, to: 2 })
+    s = applySongAction(s, { type: 'setPattern', id: 'A' })
+    s = applySongAction(s, { type: 'setBars', bars: 1 })
+    s = applySongAction(s, { type: 'paintBars', from: 0, to: 0 })
+    return s
+  }
+  async function playingSong(song = arranged()) {
+    const engine = createToneEngine()
+    engine.setBreak(fakeBuffer())
+    engine.setSong(song)
+    engine.setMode('song')
+    const steps: (number | null)[] = []
+    engine.onStep((i) => steps.push(i))
+    const ended = vi.fn()
+    engine.onEnd(ended)
+    await engine.play()
+    const tick = scheduledClick()
+    return { engine, tick, steps, ended }
+  }
+  const offsets = () => fake.sources.map((x) => x.start.mock.calls[0][1] as number)
+
+  test('plays each bar from its own pattern; an empty bar is silent but still lights', async () => {
+    const { tick, steps } = await playingSong()
+    for (let n = 0; n < 48; n++) tick(n)
+    expect(offsets()[0]).toBeCloseTo(0)
+    // bar 2 is empty: hits only from bar 1 (16 steps) then bar 3's first step
+    expect(fake.sources).toHaveLength(17)
+    expect(offsets()[16]).toBeCloseTo(5 * SLICE)
+    expect(steps.slice(0, 48)).toEqual(Array.from({ length: 48 }, (_, i) => i))
+  })
+
+  test('a slot past a shortened pattern plays its bar wrapped', async () => {
+    let s = amenSong() // A is 2 bars: bar 1 starts on slice 0, bar 2 on slice 0 too (i % 16)
+    s = applySongAction(s, { type: 'setStep', index: 16, patch: { slice: 9 } })
+    s = applySongAction(s, { type: 'paintBars', from: 0, to: 0 }) // A0 A1
+    s = applySongAction(s, { type: 'setBars', bars: 1 }) // A1 is now beyond the pattern
+    const { tick } = await playingSong(s)
+    tick(16) // bar 2 = A bar 1 % 1 = bar 0, step 0 → slice 0
+    expect(offsets()[0]).toBeCloseTo(0)
+  })
+
+  test('with the loop on, it starts at the loop and wraps', async () => {
+    let s = arranged()
+    s = applySongAction(s, { type: 'setLoop', start: 2, end: 3 })
+    s = applySongAction(s, { type: 'toggleLoop' })
+    const { tick, steps } = await playingSong(s)
+    tick(0)
+    tick(1)
+    for (let n = 2; n < 16; n++) tick(n)
+    tick(16)
+    expect(steps[0]).toBe(32)
+    expect(steps[16]).toBe(32)
+    expect(offsets()[0]).toBeCloseTo(5 * SLICE)
+  })
+
+  test('at the end it reports once, plays nothing more and turns the light off', async () => {
+    const { tick, steps, ended } = await playingSong()
+    for (let n = 0; n < 48; n++) tick(n)
+    const before = fake.sources.length
+    tick(48)
+    tick(49)
+    expect(ended).toHaveBeenCalledTimes(1)
+    expect(fake.sources).toHaveLength(before)
+    expect(steps[steps.length - 1]).toBeNull()
+  })
+
+  test('an undo that empties the arrangement ends at the next bar', async () => {
+    const { engine, tick, ended } = await playingSong()
+    tick(0)
+    engine.setSong(amenSong())
+    for (let n = 1; n < 16; n++) tick(n)
+    expect(ended).not.toHaveBeenCalled()
+    expect(fake.sources).toHaveLength(1)
+    tick(16)
+    expect(ended).toHaveBeenCalledTimes(1)
+  })
+
+  test('turning the loop off while playing carries on from the playhead', async () => {
+    let s = arranged()
+    s = applySongAction(s, { type: 'paintBars', from: 3, to: 9 }) // A painted through bar 10
+    s = applySongAction(s, { type: 'setLoop', start: 0, end: 2 })
+    s = applySongAction(s, { type: 'toggleLoop' })
+    const { engine, tick, steps } = await playingSong(s)
+    for (let n = 0; n < 16 * 9; n++) tick(n) // nine bars of the loop 0,1,0,1…: the playhead is in bar 0
+    engine.setSong(applySongAction(s, { type: 'toggleLoop' }))
+    tick(16 * 9)
+    expect(steps[steps.length - 1]).toBe(16) // carries on into bar 1, not to bar 9 or the end
+  })
+
+  test('turning the loop on while playing goes to the loop start at the next bar', async () => {
+    let s = arranged()
+    s = applySongAction(s, { type: 'paintBars', from: 3, to: 9 })
+    s = applySongAction(s, { type: 'setLoop', start: 6, end: 8 })
+    const { engine, tick, steps } = await playingSong(s)
+    for (let n = 0; n < 16 * 3 + 4; n++) tick(n) // in bar 3
+    engine.setSong(applySongAction(s, { type: 'toggleLoop' }))
+    for (let n = 16 * 3 + 4; n < 16 * 4; n++) tick(n)
+    expect(steps[steps.length - 1]).toBe(16 * 3 + 15)
+    tick(16 * 4)
+    expect(steps[steps.length - 1]).toBe(16 * 6)
+  })
+
+  test('pattern mode is the default and ignores the arrangement', async () => {
+    const engine = createToneEngine()
+    engine.setBreak(fakeBuffer())
+    engine.setSong(arranged())
+    const steps: (number | null)[] = []
+    engine.onStep((i) => steps.push(i))
+    await engine.play()
+    const tick = scheduledClick()
+    tick(0)
+    tick(1)
+    expect(steps).toEqual([0, 1])
+  })
+})

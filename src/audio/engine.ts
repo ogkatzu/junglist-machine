@@ -1,6 +1,7 @@
 import * as Tone from 'tone'
 import type { Slice } from '../model/breakInfo'
-import type { Step } from '../model/pattern'
+import { firstBar, nextBar, slotStep } from '../model/arrangement'
+import { STEPS_PER_BAR, type Step } from '../model/pattern'
 import { DEFAULT_TEMPO, clampTempo, type Song } from '../model/song'
 import { planHit, rollHits, stepDuration, swingDelay, type Hit } from './hits'
 import { isAccent } from './metronome'
@@ -19,10 +20,14 @@ export interface AudioEngine {
   setSong(song: Song): void
   /** Plays one hit right now (unlocks audio first). */
   audition(step: Step, slice: Slice): Promise<void>
-  /** Called with the index of each step as it sounds, and null on stop. Returns unsubscribe. */
+  /** Called with the index of each step as it sounds (in song mode, the 16th of the whole song), and null on stop. Returns unsubscribe. */
   onStep(cb: (index: number | null) => void): () => void
   /** Decodes an audio file's bytes with the app's audio context. */
   decode(bytes: ArrayBuffer): Promise<AudioBuffer>
+  /** pattern: START loops the current pattern. song: START plays the arrangement. Takes effect at the next play(). */
+  setMode(mode: 'pattern' | 'song'): void
+  /** Called once when song mode reaches the end of the arrangement. Returns unsubscribe. */
+  onEnd(cb: () => void): () => void
 }
 
 /** A copy of the break played backwards. Built by hand: Tone's own reverse flips the audio in place. */
@@ -56,6 +61,14 @@ export function createToneEngine(): AudioEngine {
   /** bumped by every play and stop, so a play that was overtaken while unlocking gives up */
   let generation = 0
   const listeners = new Set<(index: number | null) => void>()
+  const endListeners = new Set<() => void>()
+  // the mode in use, and the one the next START will use
+  let playMode: 'pattern' | 'song' = 'pattern'
+  let nextMode: 'pattern' | 'song' = 'pattern'
+  // song mode ran out: nothing more plays until the next START
+  let ended = false
+  // the bar song mode is playing
+  let songBar: number | null = null
   const emit = (index: number | null) => listeners.forEach((cb) => cb(index))
 
   /** Starts one hit at time and returns its source. */
@@ -118,16 +131,43 @@ export function createToneEngine(): AudioEngine {
 
   function scheduleGroove() {
     counter = 0
+    ended = false
+    songBar = null
+    playMode = nextMode
     scheduleId = transport.scheduleRepeat(
       (time) => {
         const s = song
         const n = counter++
-        if (!s || !s.break || !forward) return
-        const pattern = s.patterns[s.current]
-        const index = n % pattern.steps.length
+        if (!s || !s.break || !forward || ended) return
+        let pattern = s.patterns[s.current]
+        let index = n % pattern.steps.length
+        // what the step light shows: the pattern step, or in song mode the 16th of the whole song
+        let shown = index
+        if (playMode === 'song') {
+          // the playhead moves one bar at a time, reading the arrangement as it is now
+          const stepInBar = n % STEPS_PER_BAR
+          if (stepInBar === 0) songBar = n === 0 || songBar === null ? firstBar(s.arrangement) : nextBar(s.arrangement, songBar)
+          const tick = songBar === null ? null : { bar: songBar, step: stepInBar }
+          if (!tick) {
+            ended = true
+            Tone.getDraw().schedule(() => {
+              emit(null)
+              endListeners.forEach((cb) => cb())
+            }, time)
+            return
+          }
+          shown = tick.bar * STEPS_PER_BAR + tick.step
+          const slot = s.arrangement.slots[tick.bar]
+          if (!slot) {
+            Tone.getDraw().schedule(() => emit(shown), time + swingDelay(tick.step, s.tempo, s.swing))
+            return
+          }
+          pattern = s.patterns[slot.pattern]
+          index = slotStep(slot, pattern.bars, tick.step)
+        }
         const step = pattern.steps[index]
         const at = time + swingDelay(index, s.tempo, s.swing)
-        Tone.getDraw().schedule(() => emit(index), at)
+        Tone.getDraw().schedule(() => emit(shown), at)
         const hit = planHit(step, step.slice === null ? undefined : s.slices[step.slice], s.break.durationSec, s.tempo, s.break.originalTempo)
         if (!hit) return
         // a swung step starts late, so its roll fits in what is left of the step
@@ -234,6 +274,15 @@ export function createToneEngine(): AudioEngine {
     },
     decode(bytes) {
       return Tone.getContext().decodeAudioData(bytes)
+    },
+    setMode(mode) {
+      nextMode = mode
+    },
+    onEnd(cb) {
+      endListeners.add(cb)
+      return () => {
+        endListeners.delete(cb)
+      }
     },
     onStep(cb) {
       listeners.add(cb)

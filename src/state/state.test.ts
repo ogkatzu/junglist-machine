@@ -281,3 +281,38 @@ describe('useSong', () => {
     expect(result.current.canRedo).toBe(true)
   })
 })
+
+describe('arrange actions', () => {
+  const fresh = () => songReducer(initHistory(createSong()), { type: 'setPattern', id: 'B' })
+  const slot = (h: ReturnType<typeof fresh>, i: number) => h.present.arrangement.slots[i]
+
+  test('painting uses the current pattern and its length, and one undo takes it all back', () => {
+    let h = songReducer(fresh(), { type: 'setBars', bars: 4 })
+    h = songReducer(h, { type: 'paintBars', from: 2, to: 2 })
+    expect([2, 3, 4, 5].map((i) => slot(h, i))).toEqual([0, 1, 2, 3].map((bar) => ({ pattern: 'B', bar })))
+    h = songReducer(h, { type: 'undo' })
+    expect(h.present.arrangement.slots.every((x) => x === null)).toBe(true)
+  })
+
+  test('painting what is already there adds no undo step', () => {
+    const h = songReducer(fresh(), { type: 'paintBars', from: 0, to: 0 })
+    expect(songReducer(h, { type: 'paintBars', from: 0, to: 0 })).toBe(h)
+  })
+
+  test('clearing, sections and the loop can each be undone', () => {
+    const base = songReducer(fresh(), { type: 'paintBars', from: 0, to: 3 })
+    for (const a of [
+      { type: 'clearBars', from: 0, to: 1 },
+      { type: 'setSection', bar: 0, name: 'intro' },
+      { type: 'setLoop', start: 0, end: 4 },
+    ] as const) {
+      const h = songReducer(base, a)
+      expect(h.present.arrangement).not.toEqual(base.present.arrangement)
+      expect(songReducer(h, { type: 'undo' }).present.arrangement).toEqual(base.present.arrangement)
+    }
+    const looped = songReducer(base, { type: 'setLoop', start: 0, end: 4 })
+    const on = songReducer(looped, { type: 'toggleLoop' })
+    expect(on.present.arrangement.loop!.on).toBe(true)
+    expect(songReducer(on, { type: 'undo' }).present.arrangement.loop!.on).toBe(false)
+  })
+})
