@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17 — Export
+
+### Added
+- EXPORT key in the header: a "tape recorder" screen that renders a WAV (44.1 kHz, 16-bit, stereo) faster than real time and downloads it.
+- What gets rendered: the loop when LOOP is on, otherwise bar 1 to the last painted bar, otherwise the current pattern. Three lamps and an LED readout (bars and length) say which, and a strip shows the bars going onto tape.
+- The file sounds like START: same slices, pitch, reverse, length, swing, rolls and cut-offs, with the last hit allowed to ring out (up to 2 seconds). It's scaled so the loudest moment sits just under full volume.
+- A FILE NAME field starts with the project name; a meter fills while rendering; LAST EXPORT notes the file you made.
+- EXPORT FILE in PROJECTS now asks for a file name too, starting from the project name.
+
 ## [0.5.1] - 2026-12-17 — Starter breaks
 
 ### Added

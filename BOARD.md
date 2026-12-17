@@ -3,9 +3,7 @@
 Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md)
 
 ## 🎯 Next
-- [ ] v0.6 Export: WAV render
 - [ ] Add the license name/link for the starter breaks to public/breaks/LICENSE.md (owner)
-- [ ] EXPORT FILE asks for a file name: offer the project name as the starting value, but let the user type another name for the `.jungle` file
 
 ## 🔨 In Progress
 - (nothing)
@@ -28,7 +26,7 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - [ ] Mute/solo/volume per lane (once there is more than one lane)
 - [x] Autosave + project list (IndexedDB)
 - [x] Project file export/import
-- [ ] WAV export (offline render)
+- [x] WAV export (offline render)
 
 **Phase 3 — Bass**
 - [ ] Sub + Reese synth with blend, presets
@@ -59,6 +57,7 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - _none yet_
 
 ## ✅ Done
+- [x] v0.6 Export — PR open (WAV render from the EXPORT stage; EXPORT FILE asks for a name)
 - [x] v0.5.1 Starter breaks — merged (PR #6), tagged v0.5.1
 - [x] v0.5 Arrange — merged (PR #5), tagged v0.5.0
 - [x] v0.4 Save — merged (PR #3), tagged v0.4.0

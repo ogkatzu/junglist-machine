@@ -1,12 +1,12 @@
 # Junglist Machine
 
-A browser workstation for making 90s intelligent drum & bass and jungle, built for people who don't read music. Chop the Amen break, build a groove on a step grid, and (in later phases) add bass, pads, vocal chops and effects, then export a WAV.
+A browser workstation for making 90s intelligent drum & bass and jungle, built for people who don't read music. Chop the Amen break, build a groove on a step grid, and arrange it into a tune and export a WAV. Bass, pads, vocal chops and effects come in later phases.
 
 The panel is styled after a 90s hardware drum machine.
 
 ## Status
 
-**v0.5.1: Arrange, with starter breaks.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets, program and roll steps by hand, and arrange patterns A, B and C into a whole tune. Your work saves itself, and the app reopens your last project. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
+**v0.6.0: Export.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets, program and roll steps by hand, and arrange patterns A, B and C into a whole tune, and export it as a WAV. Your work saves itself, and the app reopens your last project. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
 
 ## Run it
 
@@ -21,7 +21,9 @@ Drop an audio file of a drum break (WAV, MP3, AIFF; under 30 seconds) onto the c
 
 Press **ARRANGE** at the top to lay out the tune: light a PATTERN key, then press or drag along the bars to paint it in. Press above a bar to label it INTRO, DROP, BREAKDOWN or OUTRO, and drag along the thin row above the bars to set a loop (the **LOOP** key turns it on). With ARRANGE lit, **START** plays the whole song; with CHOP+GROOVE lit it loops the pattern.
 
-Your work is saved in this browser as you go. Press the project name at the top to open **PROJECTS**: start a new project, rename, duplicate or delete one, or switch between them. **EXPORT FILE** writes a `.jungle` file with the song and its break inside, to keep a copy or open it on another computer with **IMPORT FILE**. Clearing the browser's site data deletes saved projects, so export the ones you care about.
+Press **EXPORT** at the top to make a WAV of your tune. It renders the loop if LOOP is on, otherwise the arranged song from bar 1, otherwise the current pattern; the lamps and the strip show which. Type a file name and press **RENDER**: the file downloads when the meter is full. To export the whole song, turn the loop off in ARRANGE first.
+
+Your work is saved in this browser as you go. Press the project name at the top to open **PROJECTS**: start a new project, rename, duplicate or delete one, or switch between them. **EXPORT FILE** asks for a name and writes a `.jungle` file with the song and its break inside, to keep a copy or open it on another computer with **IMPORT FILE**. Clearing the browser's site data deletes saved projects, so export the ones you care about.
 
 | Key | Does |
 |---|---|
