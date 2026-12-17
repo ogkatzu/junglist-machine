@@ -49,7 +49,7 @@ describe('EmptyWindow', () => {
 
 describe('Header', () => {
   test('nameplate, project name, and stages for later phases disabled', () => {
-    render(<Header projectName="Untitled" />)
+    render(<Header projectName="Untitled" saveStatus="saved" />)
     expect(screen.getByRole('heading', { name: 'Junglist Machine' })).toBeInTheDocument()
     expect(screen.getByText('UNTITLED')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'CHOP+GROOVE' })).toHaveAttribute('aria-pressed', 'true')

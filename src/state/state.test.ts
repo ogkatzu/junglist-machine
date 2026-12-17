@@ -127,6 +127,21 @@ describe('songReducer', () => {
     expect(songReducer(undone, { type: 'redo' }).present.patterns.A.steps[0].reverse).toBe(true)
   })
 
+  test('rename trims to 32 characters and can be undone', () => {
+    const h = songReducer(loaded(), { type: 'rename', name: '  ' + 'x'.repeat(40) + ' ' })
+    expect(h.present.name).toBe('x'.repeat(32))
+    expect(songReducer(h, { type: 'undo' }).present.name).toBe('Untitled')
+    expect(songReducer(loaded(), { type: 'rename', name: '   ' }).present.name).toBe('Untitled')
+  })
+
+  test('reset opens a song with a fresh undo history', () => {
+    const other = createSong('Other')
+    const h = songReducer(loaded(), { type: 'reset', song: other })
+    expect(h.present).toBe(other)
+    expect(h.past).toEqual([])
+    expect(h.future).toEqual([])
+  })
+
   test("setting a slice's drum changes only that slice and can be undone", () => {
     const h = songReducer(loaded(), { type: 'setSliceKind', index: 3, kind: 'k' })
     expect(h.present.slices[3].kind).toBe('k')

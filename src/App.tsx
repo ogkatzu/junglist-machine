@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { detectOnsets } from './audio/analysis/onsets'
 import { createToneEngine, type AudioEngine } from './audio/engine'
-import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakFile, kindsFor, mono } from './audio/load'
+import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakBytes, decodeBreakFile, kindsFor, mono } from './audio/load'
 import { audioId } from './model/sanitize'
 import { chopEqual, slicesFromOnsets, type BreakInfo, type ChopMode } from './model/breakInfo'
 import { STEPS_PER_BAR, emptyStep } from './model/pattern'
+import { type Song } from './model/song'
+import { useAutosave } from './state/useAutosave'
 import { useSong } from './state/useSong'
+import { idbStore } from './storage/idb'
+import { newProjectId, type ProjectStore } from './storage/store'
 import { Cartridge } from './ui/panel/Cartridge'
 import { Chassis } from './ui/panel/Chassis'
 import { EmptyWindow } from './ui/panel/EmptyWindow'
@@ -33,9 +37,15 @@ function usePanelZoom(): number {
   return zoom
 }
 
-function App() {
+function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const { song, dispatch, canUndo, canRedo } = useSong()
   const [engine] = useState<AudioEngine>(createToneEngine)
+  // a browser that refuses storage gives null, and the app works without saving
+  const [source] = useState(() => (storeSource ?? idbStore()).catch(() => null))
+  // undefined while opening; null when the browser refuses storage
+  const [store, setStore] = useState<ProjectStore | null | undefined>(undefined)
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const { status: saveStatus, markSaved } = useAutosave(store, projectId, song)
   // decoded audio per break, so undoing a load or an eject finds the right sound again
   const [buffers, setBuffers] = useState<ReadonlyMap<string, AudioBuffer>>(() => new Map())
   const [error, setError] = useState<string | null>(null)
@@ -72,12 +82,57 @@ function App() {
     return () => clearTimeout(t)
   }, [error])
 
+  /** Decodes a stored project's break so it plays; a missing or broken file leaves the song silent with a message. */
+  async function attachAudio(s: ProjectStore, opened: Song) {
+    const id = opened.break?.id
+    if (!id) return
+    try {
+      const a = await s.getAudio(id)
+      if (!a) throw new Error('missing')
+      const decoded = await decodeBreakBytes(a.bytes, (b) => engine.decode(b))
+      setBuffers((m) => new Map(m).set(id, decoded))
+    } catch {
+      setError("This project's break audio is missing. Load the break again.")
+    }
+  }
+
+  /** On start: open the last project, or begin a fresh one. */
+  useEffect(() => {
+    let live = true
+    void source.then(async (s) => {
+      if (!live) return
+      setStore(s)
+      let id: string | null = null
+      let opened: Song | null = null
+      try {
+        id = s ? await s.getLast() : null
+        opened = s && id ? await s.load(id) : null
+      } catch {
+        opened = null
+      }
+      if (!live) return
+      if (s && id && opened) {
+        await attachAudio(s, opened)
+        if (!live) return
+        markSaved(id, opened)
+        dispatch({ type: 'reset', song: opened })
+        setProjectId(id)
+      } else setProjectId(newProjectId())
+    })
+    return () => {
+      live = false
+    }
+    // once, on start
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source])
+
   async function loadFile(file: File) {
     setError(null)
     try {
       const { audio: decoded, bytes } = await decodeBreakFile(file, (b) => engine.decode(b))
       const { info, slices } = await analyseBreak(decoded, breakNameFromFile(file.name), await audioId(bytes))
       setBuffers((m) => new Map(m).set(breakKey(info), decoded))
+      if (store && info.id) store.putAudio(info.id, bytes, file.type || 'audio/wav').catch(() => {})
       setError(null)
       setPickedSlice(null)
       setSelectedStep(null)
@@ -159,7 +214,7 @@ function App() {
     >
       <PictoDefs />
       <Chassis>
-        <Header projectName={song.name} />
+        <Header projectName={song.name} saveStatus={saveStatus} />
         <section className="rowA">
           <Cartridge
             breakName={song.break?.name ?? null}
