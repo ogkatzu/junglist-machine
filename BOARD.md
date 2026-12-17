@@ -4,6 +4,7 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 
 ## 🎯 Next
 - [ ] v0.6 Export: WAV render
+- [ ] EXPORT FILE asks for a file name: offer the project name as the starting value, but let the user type another name for the `.jungle` file
 
 ## 🔨 In Progress
 - [ ] v0.5 Arrange — branch `v0.5-arrange`, awaiting listen test and merge
