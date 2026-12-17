@@ -26,9 +26,10 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /** The panel's keyboard: Space play/stop, Cmd/Ctrl+Z undo, +Shift redo, Delete clear, M mute, ←/→ move, 1-8 and Q-I hear slices. */
-export function useKeyboard(handlers: KeyHandlers): void {
+export function useKeyboard(handlers: KeyHandlers, enabled = true): void {
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (isTypingTarget(e.target)) return
+    // off while something sits over the panel, like PROJECTS
+    if (!enabled || isTypingTarget(e.target)) return
     const mod = e.metaKey || e.ctrlKey
     if (e.code === 'Space' || e.key === ' ') {
       e.preventDefault() // also stops a focused button from "clicking" on Space

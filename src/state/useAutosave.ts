@@ -35,6 +35,15 @@ export function useAutosave(store: ProjectStore | null | undefined, projectId: s
       .catch(() => setStatus('off'))
   }, [store])
 
+  /** Drops a write still waiting for this project, as when it is deleted. */
+  const cancel = useCallback((id: string) => {
+    if (pending.current?.id !== id) return
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    pending.current = null
+    setStatus('saved')
+  }, [])
+
   const markSaved = useCallback((id: string, saved: Song) => {
     written.current.add(id)
     lastSaved.current = saved
@@ -66,5 +75,5 @@ export function useAutosave(store: ProjectStore | null | undefined, projectId: s
     }
   }, [write])
 
-  return { status: store === null ? ('off' as const) : status, markSaved, flush: write }
+  return { status: store === null ? ('off' as const) : status, markSaved, flush: write, cancel }
 }
