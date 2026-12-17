@@ -6,6 +6,8 @@ The panel is styled after a 90s hardware drum machine.
 
 ## Status
 
+**v0.7.0: Help.** Press **HELP** at the top (or **?**) for a five-step guide and an explanation of every control; **SHOW ME** points at the real key on the panel.
+
 **v0.6.0: Export.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets, program and roll steps by hand, and arrange patterns A, B and C into a whole tune, and export it as a WAV. Your work saves itself, and the app reopens your last project. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
 
 ## Run it
@@ -33,6 +35,7 @@ Your work is saved in this browser as you go. Press the project name at the top 
 | Delete | Clear the selected step |
 | M | Mute the selected step |
 | 1–8, Q–I | Hear slices 1–16 (and put the slice on the selected step) |
+| ? | Open or close HELP |
 
 ## Develop
 
@@ -64,5 +67,9 @@ src/
 - [v0.3.1 polish spec](docs/superpowers/specs/2026-12-15-polish-v0.3.1-design.md): the fixes, REDO, keyboard pads and the design pass
 - [v0.4 save spec](docs/superpowers/specs/2026-12-17-save-v0.4-design.md): autosave, the PROJECTS panel and `.jungle` files
 - [v0.5 arrange spec](docs/superpowers/specs/2026-12-17-arrange-v0.5-design.md): the ARRANGE view, sections and the loop
+- [v0.6 export spec](docs/superpowers/specs/2026-12-17-export-v0.6-design.md): rendering a WAV
+- [v0.7 help spec](docs/superpowers/specs/2026-12-17-help-v0.7-design.md): HELP, SHOW ME and the help-coverage rule
+
+Every control on the panel has a help entry in `src/ui/help/content.ts` and a matching `data-help` tag; `src/ui/help/coverage.test.tsx` fails when one is missing. Add the entry in the same change as the control.
 
 When a phase lands on `main`, bump `version` in `package.json` and add its entry to `CHANGELOG.md`.

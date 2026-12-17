@@ -32,7 +32,7 @@ export function TransportRow({
     <section className="rowB">
       <div className="grp">
         <div className="sect">TEMPO</div>
-        <div className="tempo" role="group" aria-label="Tempo">
+        <div className="tempo" role="group" aria-label="Tempo" data-help="tempo">
           <div className="ledbox">
             <Led text={tempo.toFixed(1)} size={40} />
           </div>
@@ -44,7 +44,7 @@ export function TransportRow({
       </div>
       <div className="grp">
         <div className="sect">SWING</div>
-        <div className="tempo" role="group" aria-label="Swing">
+        <div className="tempo" role="group" aria-label="Swing" data-help="swing">
           <div className="ledbox">
             <Led text={String(pct)} size={40} />
           </div>
@@ -56,7 +56,7 @@ export function TransportRow({
       </div>
       <div className="grp">
         <div className="sect">PATTERN</div>
-        <div className="keys">
+        <div className="keys" data-help="pattern">
           {PATTERNS.map((p) => (
             <Key key={p} under={p} ariaLabel={`Pattern ${p}`} lamp={current === p} pressed={current === p} onPress={() => dispatch({ type: 'setPattern', id: p })} />
           ))}
@@ -65,11 +65,13 @@ export function TransportRow({
       <div className="grp">
         <div className="sect">BARS</div>
         <div className="keys">
+          <div className="barkeys" data-help="bars">
           {BARS.map((b) => (
             <Key key={b} under={String(b)} ariaLabel={b === 1 ? '1 bar' : `${b} bars`} lamp={bars === b} pressed={bars === b} onPress={() => dispatch({ type: 'setBars', bars: b })} />
           ))}
-          <Key label="VARY" variant="go" title="A fresh jungle re-edit of this pattern" onPress={() => dispatch({ type: 'vary', seed: Date.now() })} />
-          <div className="histkeys">
+          </div>
+          <Key label="VARY" variant="go" help="vary" title="A fresh jungle re-edit of this pattern" onPress={() => dispatch({ type: 'vary', seed: Date.now() })} />
+          <div className="histkeys" data-help="undo-redo">
             <Key label="UNDO" variant="dark" disabled={!canUndo} onPress={() => dispatch({ type: 'undo' })} />
             <Key label="REDO" variant="dark" disabled={!canRedo} onPress={() => dispatch({ type: 'redo' })} />
           </div>

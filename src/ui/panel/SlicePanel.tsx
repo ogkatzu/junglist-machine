@@ -47,14 +47,14 @@ export function SlicePanel({
       </div>
       <p className="help">Higher plays faster too. That&apos;s the classic jungle sound.</p>
       <div className="faders recess">
-        <Fader label="PITCH" value={step?.pitch ?? 0} min={-12} max={12} step={1} display={signed} onChange={noop} onCommit={(v) => onPatch({ pitch: v })} disabled={off} />
-        <Fader label="VOLUME" value={Math.round((step?.volume ?? 0.9) * 100)} min={0} max={100} step={1} display={percent} onChange={noop} onCommit={(v) => onPatch({ volume: v / 100 })} disabled={off} />
-        <Fader label="LENGTH" value={Math.round((step?.length ?? 1) * 100)} min={10} max={100} step={1} display={percent} onChange={noop} onCommit={(v) => onPatch({ length: v / 100 })} disabled={off} />
+        <Fader help="pitch" label="PITCH" value={step?.pitch ?? 0} min={-12} max={12} step={1} display={signed} onChange={noop} onCommit={(v) => onPatch({ pitch: v })} disabled={off} />
+        <Fader help="volume" label="VOLUME" value={Math.round((step?.volume ?? 0.9) * 100)} min={0} max={100} step={1} display={percent} onChange={noop} onCommit={(v) => onPatch({ volume: v / 100 })} disabled={off} />
+        <Fader help="length" label="LENGTH" value={Math.round((step?.length ?? 1) * 100)} min={10} max={100} step={1} display={percent} onChange={noop} onCommit={(v) => onPatch({ length: v / 100 })} disabled={off} />
         <div className="sidekeys">
-          <Key under="BACKWARDS" ariaLabel="BACKWARDS" lamp={step?.reverse ?? false} pressed={step?.reverse ?? false} disabled={off} onPress={() => onPatch({ reverse: !step?.reverse })} />
-          <Key under={`ROLL ×${roll}`} ariaLabel="ROLL" lamp={roll > 1} pressed={roll > 1} disabled={off} onPress={() => onPatch({ roll: nextRoll(roll) })} />
-          <Key label="HEAR" variant="go" disabled={off || !slice} onPress={onHear} />
-          <Key under="RESET" ariaLabel="RESET" variant="dark" disabled={off} onPress={onReset} />
+          <Key help="backwards" under="BACKWARDS" ariaLabel="BACKWARDS" lamp={step?.reverse ?? false} pressed={step?.reverse ?? false} disabled={off} onPress={() => onPatch({ reverse: !step?.reverse })} />
+          <Key help="roll" under={`ROLL ×${roll}`} ariaLabel="ROLL" lamp={roll > 1} pressed={roll > 1} disabled={off} onPress={() => onPatch({ roll: nextRoll(roll) })} />
+          <Key help="hear" label="HEAR" variant="go" disabled={off || !slice} onPress={onHear} />
+          <Key help="reset" under="RESET" ariaLabel="RESET" variant="dark" disabled={off} onPress={onReset} />
         </div>
       </div>
     </div>

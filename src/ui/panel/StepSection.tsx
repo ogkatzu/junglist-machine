@@ -48,8 +48,8 @@ export function StepSection({
   return (
     <section className="rowC">
       <div className="transport">
-        <Key label="START" under="PLAY" ariaLabel="Play" variant="go" big pressed={isPlaying} onPress={onPlay} />
-        <Key label="STOP" under="STOP" ariaLabel="Stop" big onPress={onStop} />
+        <Key help="play" label="START" under="PLAY" ariaLabel="Play" variant="go" big pressed={isPlaying} onPress={onPlay} />
+        <Key help="stop" label="STOP" under="STOP" ariaLabel="Stop" big onPress={onStop} />
         <div className="legend" aria-hidden="true">
           {LEGEND.map(([k, word]) => (
             <span key={k}>
@@ -60,7 +60,7 @@ export function StepSection({
         </div>
       </div>
       <div className="seq plate">
-        <div className="lane recess">
+        <div className="lane recess" data-help="bar-rows">
           {Array.from({ length: pattern.bars }, (_, b) => (
             <button type="button" key={b} className={b === bar ? 'lrow cur' : 'lrow'} aria-label={`Show bar ${b + 1}`} onClick={() => onViewBar(b)}>
               <b>{b + 1}</b>
@@ -73,7 +73,7 @@ export function StepSection({
             </button>
           ))}
         </div>
-        <div className="steps">
+        <div className="steps" data-help="step-keys">
           {pattern.steps.slice(first, first + STEPS_PER_BAR).map((st, k) => {
             const i = first + k
             const kind = kindOf(st)
@@ -116,7 +116,7 @@ export function StepSection({
             </div>
           ))}
         </div>
-        <div className="barsel">
+        <div className="barsel" data-help="bar-keys">
           <span className="lab">BAR</span>
           {Array.from({ length: pattern.bars }, (_, b) => (
             <Key key={b} under={String(b + 1)} ariaLabel={`Bar ${b + 1}`} lamp={b === bar} pressed={b === bar} onPress={() => onViewBar(b)} />

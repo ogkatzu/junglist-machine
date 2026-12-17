@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { detectOnsets } from './audio/analysis/onsets'
 import { createToneEngine, type AudioEngine } from './audio/engine'
 import { starterUrl } from './audio/starters'
@@ -12,6 +12,11 @@ import { useAutosave } from './state/useAutosave'
 import { NAME_MAX } from './state/songReducer'
 import { useSong } from './state/useSong'
 import { ProjectsPanel } from './ui/panel/ProjectsPanel'
+import { HelpPanel } from './ui/panel/HelpPanel'
+import { ShowMe } from './ui/panel/ShowMe'
+import { isShown, pickEntry } from './ui/help/target'
+import type { HelpEntry } from './ui/help/content'
+import { loadHelpPlace, saveHelpPlace, type HelpPlace } from './ui/help/place'
 import { idbStore } from './storage/idb'
 import { decodeProject, encodeProject, ProjectFileError } from './storage/projectFile'
 import { newProjectId, type ProjectMeta, type ProjectStore, type StoredAudio } from './storage/store'
@@ -58,6 +63,16 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const [projectId, setProjectId] = useState<string | null>(null)
   const { status: saveStatus, markSaved, flush, cancel, fail, recover } = useAutosave(store, projectId, song)
   const [panelOpen, setPanelOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [helpPlace, setHelpPlace] = useState<HelpPlace>(loadHelpPlace)
+  /** SHOW ME's strip: the entry, where BACK TO HELP returns to, and a count so a second SHOW ME blinks again */
+  const [showing, setShowing] = useState<{ entry: HelpEntry; back: HelpPlace; n: number } | null>(null)
+  // after HELP closes, focus goes back to the HELP key
+  const helpWasOpen = useRef(false)
+  useEffect(() => {
+    if (helpWasOpen.current && !helpOpen) document.querySelector<HTMLElement>('[data-help="help"] button')?.focus()
+    helpWasOpen.current = helpOpen
+  }, [helpOpen])
   const [projects, setProjects] = useState<ProjectMeta[]>([])
   const [panelMsg, setPanelMsg] = useState<string | null>(null)
   // original break files by id: what EXPORT FILE writes, even when the browser refuses storage
@@ -274,7 +289,28 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     setProjects(store ? await store.list().catch(() => []) : [])
   }
 
+  function openHelp(place: HelpPlace = loadHelpPlace()) {
+    setShowing(null)
+    setPanelOpen(false)
+    setHelpPlace(place)
+    setHelpOpen(true)
+  }
+  function placeHelp(place: HelpPlace) {
+    setHelpPlace(place)
+    saveHelpPlace(place)
+  }
+  /** SHOW ME: HELP steps aside; the app switches to the control's view if it isn't on this one, and the strip explains it. */
+  function showMe(ids: string[], from: HelpPlace) {
+    setHelpOpen(false)
+    const entry = pickEntry(ids, document)
+    if (!isShown(entry) && entry.view && entry.view !== 'projects' && entry.view !== view) showView(entry.view)
+    setShowing((s) => ({ entry, back: { ...from, entry: entry.id }, n: (s?.n ?? 0) + 1 }))
+  }
+  const endShowMe = useCallback(() => setShowing(null), [])
+
   function openPanel() {
+    setHelpOpen(false)
+    setShowing(null)
     setPanelMsg(null)
     setPanelOpen(true)
     void refreshList()
@@ -415,7 +451,8 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     selectPrev: () => view === 'steps' && song.break && selectStep(((selected ?? 0) - 1 + pattern.steps.length) % pattern.steps.length),
     hearSlice: (i) => song.break && i < song.slices.length && pickSlice(i),
     selectNext: () => view === 'steps' && song.break && selectStep(selected === null ? 0 : (selected + 1) % pattern.steps.length),
-  }, !panelOpen)
+    toggleHelp: () => (helpOpen ? setHelpOpen(false) : openHelp()),
+  }, panelOpen ? 'off' : helpOpen ? 'help' : 'all')
 
   return (
     <div
@@ -430,7 +467,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     >
       <PictoDefs />
       <Chassis>
-        <Header projectName={song.name} saveStatus={saveStatus} onProjects={openPanel} view={view} onView={showView} />
+        <Header projectName={song.name} saveStatus={saveStatus} onProjects={openPanel} view={view} onView={showView} helpOpen={helpOpen} onHelp={() => (helpOpen ? setHelpOpen(false) : openHelp())} />
         <section className="rowA">
           <Cartridge
             breakName={song.break?.name ?? null}
@@ -532,6 +569,8 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
           />
         )}
       </Chassis>
+      {showing && <ShowMe key={showing.n} entry={showing.entry} onBack={() => openHelp(showing.back)} onDone={endShowMe} />}
+      {helpOpen && <HelpPanel place={helpPlace} onPlace={placeHelp} onShowMe={showMe} onClose={() => setHelpOpen(false)} />}
       {panelOpen && (
         <ProjectsPanel
           projects={projects}

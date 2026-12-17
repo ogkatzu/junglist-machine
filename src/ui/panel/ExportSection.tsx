@@ -53,7 +53,7 @@ export function ExportSection(p: ExportSectionProps) {
         <i className="screw tl" aria-hidden="true" />
         <i className="screw tr" style={{ ['--r' as string]: '-20deg' }} aria-hidden="true" />
         <div className="strip">EXPORT · WAV 44.1K 16-BIT</div>
-        <div>
+        <div data-help="will-render">
           <div className="lab">WILL RENDER</div>
           <ul className="xsrcs">
             {KINDS.map((k) => (
@@ -74,7 +74,7 @@ export function ExportSection(p: ExportSectionProps) {
             </>
           )}
         </div>
-        <label className="xname">
+        <label className="xname" data-help="file-name">
           <span className="lab">FILE NAME</span>
           <span className="xfield">
             <input aria-label="File name" value={p.fileName} maxLength={64} spellCheck={false} onChange={(e) => p.onFileName(e.target.value)} />
@@ -82,7 +82,7 @@ export function ExportSection(p: ExportSectionProps) {
           </span>
         </label>
         <div className="xgo">
-          <Key label="RENDER" variant="go" big pressed={rendering} disabled={rendering || range.kind === 'none'} onPress={p.onRender} />
+          <Key help="render" label="RENDER" variant="go" big pressed={rendering} disabled={rendering || range.kind === 'none'} onPress={p.onRender} />
           <div className="xprog">
             <span className="lab">PROGRESS</span>
             <div className="xmeter recess" role="progressbar" aria-label="Render progress" aria-valuemin={0} aria-valuemax={METER} aria-valuenow={p.progress ?? 0}>
@@ -94,12 +94,12 @@ export function ExportSection(p: ExportSectionProps) {
         </div>
       </div>
       <div className="xside">
-        <div className="plate xtape">
+        <div className="plate xtape" data-help="on-tape">
           <div className="strip">ON TAPE</div>
           <TapeStrip arrangement={p.song.arrangement} range={range} />
           <p className="xhint">{hint(range)}</p>
         </div>
-        <div className="plate xlast">
+        <div className="plate xlast" data-help="last-export">
           <div className="lab">LAST EXPORT</div>
           {p.last ? (
             <p className="xlastline">

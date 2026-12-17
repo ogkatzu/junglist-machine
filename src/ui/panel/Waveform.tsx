@@ -156,6 +156,7 @@ export function Waveform({ buffer, samples, slices, selectedSlice, playheadSec, 
       ref={canvas}
       className="wave"
       role="img"
+      data-help="waveform"
       aria-label={`Break waveform, ${slices.length} slices`}
       onPointerDown={(e) => {
         const { x, w } = posOf(e)
@@ -217,7 +218,7 @@ export function WaveWindow({ info, chop, onChop, onSetBreakBars, onSetKind, ...w
           <span>
             BREAK <b>{info.name}</b>
           </span>
-          <span className="barsel-inline">
+          <span className="barsel-inline" data-help="break-length">
             LENGTH
             <button type="button" className="mini" aria-label="Break is shorter" disabled={at <= 0} onClick={() => onSetBreakBars(BAR_STEPS[at - 1])}>
               ◀
@@ -243,18 +244,20 @@ export function WaveWindow({ info, chop, onChop, onSetBreakBars, onSetKind, ...w
       </div>
       <div className="chops">
         <span className="lab">CHOP INTO</span>
-        {CHOPS.map((c) => (
-          <Key
-            key={c}
-            under={c === 'hits' ? 'HITS' : String(c)}
-            ariaLabel={c === 'hits' ? 'Chop by hits' : `Chop into ${c}`}
-            lamp={chop === c}
-            pressed={chop === c}
-            onPress={() => onChop(c)}
-          />
-        ))}
+        <div className="chopkeys" data-help="chop">
+          {CHOPS.map((c) => (
+            <Key
+              key={c}
+              under={c === 'hits' ? 'HITS' : String(c)}
+              ariaLabel={c === 'hits' ? 'Chop by hits' : `Chop into ${c}`}
+              lamp={chop === c}
+              pressed={chop === c}
+              onPress={() => onChop(c)}
+            />
+          ))}
+        </div>
         <span className="lab drumlab">DRUM</span>
-        <div className="drums" role="group" aria-label="Drum">
+        <div className="drums" role="group" aria-label="Drum" data-help="drums">
           {DRUMS.map((d) => (
             <Key
               key={d}
