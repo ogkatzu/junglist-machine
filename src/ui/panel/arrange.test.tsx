@@ -63,8 +63,8 @@ test('pressing an empty slot paints from there', () => {
 test('a drag paints once, from the first slot to the last', () => {
   const { props } = setup()
   fireEvent.pointerDown(slot(1))
-  fireEvent.pointerOver(slot(2))
-  fireEvent.pointerOver(slot(3))
+  fireEvent.pointerOver(slot(2), { buttons: 1 })
+  fireEvent.pointerOver(slot(3), { buttons: 1 })
   fireEvent.pointerUp(window)
   expect(props.onPaint).toHaveBeenCalledTimes(1)
   expect(props.onPaint).toHaveBeenCalledWith(0, 2)
@@ -75,7 +75,7 @@ test('pressing or dragging from a slot of the current pattern clears', () => {
   press(slot(2))
   expect(props.onClear).toHaveBeenCalledWith(1, 1)
   fireEvent.pointerDown(slot(1))
-  fireEvent.pointerOver(slot(4))
+  fireEvent.pointerOver(slot(4), { buttons: 1 })
   fireEvent.pointerUp(window)
   expect(props.onClear).toHaveBeenLastCalledWith(0, 3)
   expect(props.onPaint).not.toHaveBeenCalled()
@@ -90,7 +90,7 @@ test('a slot of another pattern is painted over', () => {
 test('a cancelled drag changes nothing', () => {
   const { props } = setup()
   fireEvent.pointerDown(slot(1))
-  fireEvent.pointerOver(slot(3))
+  fireEvent.pointerOver(slot(3), { buttons: 1 })
   fireEvent.pointerCancel(window)
   fireEvent.pointerUp(window)
   expect(props.onPaint).not.toHaveBeenCalled()
@@ -115,7 +115,7 @@ test('dragging along the loop row sets the loop range', () => {
   const { props, view } = setup()
   const cell = (bar: number) => view.container.querySelector(`.aloop [data-bar="${bar - 1}"]`)!
   fireEvent.pointerDown(cell(5))
-  fireEvent.pointerOver(cell(8))
+  fireEvent.pointerOver(cell(8), { buttons: 1 })
   fireEvent.pointerUp(window)
   expect(props.onLoop).toHaveBeenCalledWith(4, 8)
 })
@@ -141,4 +141,21 @@ test('help, START and STOP', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
   expect(props.onPlay).toHaveBeenCalled()
   expect(props.onStop).toHaveBeenCalled()
+})
+
+test('a drag whose release was lost is dropped, not committed by a later click', () => {
+  const { props } = setup()
+  fireEvent.pointerDown(slot(1))
+  // the button came up outside the window: the pointer moves back in with no button held
+  fireEvent.pointerOver(slot(3), { buttons: 0 })
+  fireEvent.pointerUp(window)
+  expect(props.onPaint).not.toHaveBeenCalled()
+})
+
+test('leaving the window mid-drag drops the drag', () => {
+  const { props } = setup()
+  fireEvent.pointerDown(slot(1))
+  fireEvent.blur(window)
+  fireEvent.pointerUp(window)
+  expect(props.onPaint).not.toHaveBeenCalled()
 })

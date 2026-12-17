@@ -1,6 +1,6 @@
 import * as Tone from 'tone'
 import type { Slice } from '../model/breakInfo'
-import { slotStep, songTick } from '../model/arrangement'
+import { firstBar, nextBar, slotStep } from '../model/arrangement'
 import { STEPS_PER_BAR, type Step } from '../model/pattern'
 import { DEFAULT_TEMPO, clampTempo, type Song } from '../model/song'
 import { planHit, rollHits, stepDuration, swingDelay, type Hit } from './hits'
@@ -67,6 +67,8 @@ export function createToneEngine(): AudioEngine {
   let nextMode: 'pattern' | 'song' = 'pattern'
   // song mode ran out: nothing more plays until the next START
   let ended = false
+  // the bar song mode is playing
+  let songBar: number | null = null
   const emit = (index: number | null) => listeners.forEach((cb) => cb(index))
 
   /** Starts one hit at time and returns its source. */
@@ -130,6 +132,7 @@ export function createToneEngine(): AudioEngine {
   function scheduleGroove() {
     counter = 0
     ended = false
+    songBar = null
     playMode = nextMode
     scheduleId = transport.scheduleRepeat(
       (time) => {
@@ -141,7 +144,10 @@ export function createToneEngine(): AudioEngine {
         // what the step light shows: the pattern step, or in song mode the 16th of the whole song
         let shown = index
         if (playMode === 'song') {
-          const tick = songTick(s.arrangement, n)
+          // the playhead moves one bar at a time, reading the arrangement as it is now
+          const stepInBar = n % STEPS_PER_BAR
+          if (stepInBar === 0) songBar = n === 0 || songBar === null ? firstBar(s.arrangement) : nextBar(s.arrangement, songBar)
+          const tick = songBar === null ? null : { bar: songBar, step: stepInBar }
           if (!tick) {
             ended = true
             Tone.getDraw().schedule(() => {

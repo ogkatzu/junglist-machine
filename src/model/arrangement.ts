@@ -86,15 +86,20 @@ export function lastPaintedBar(a: Arrangement): number {
   return -1
 }
 
+/** The bar START begins on: the loop start when the loop is on, else bar 1; null when there is nothing to play. */
+export function firstBar(a: Arrangement): number | null {
+  if (a.loop?.on) return a.loop.start
+  return lastPaintedBar(a) >= 0 ? 0 : null
+}
+
 /**
- * Where the n-th 16th since START falls. With the loop on it starts at the loop and wraps;
- * otherwise it runs from bar 1 to the last painted bar, then returns null (the song has ended).
+ * The bar after `bar`, read from the arrangement as it is now: inside a loop that is on it wraps to the
+ * loop start (and a loop turned on elsewhere is entered at its start); otherwise it carries on until the
+ * last painted bar, then null (the song has ended).
  */
-export function songTick(a: Arrangement, n: number): { bar: number; step: number } | null {
-  const step = n % STEPS_PER_BAR
-  const bars = Math.floor(n / STEPS_PER_BAR)
-  if (a.loop?.on) return { bar: a.loop.start + (bars % (a.loop.end - a.loop.start)), step }
-  return bars <= lastPaintedBar(a) ? { bar: bars, step } : null
+export function nextBar(a: Arrangement, bar: number): number | null {
+  if (a.loop?.on) return bar + 1 >= a.loop.end || bar < a.loop.start ? a.loop.start : bar + 1
+  return bar + 1 <= lastPaintedBar(a) ? bar + 1 : null
 }
 
 /** The pattern step a slot plays: its bar of the pattern, wrapped if the pattern got shorter. */

@@ -71,15 +71,20 @@ export function ArrangeSection(p: ArrangeSectionProps) {
     const cancel = () => update(null)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', cancel)
+    window.addEventListener('blur', cancel)
     return () => {
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('blur', cancel)
     }
   }, [])
 
   const slotKind = (bar: number): Drag['kind'] => (slots[bar]?.pattern === p.current ? 'clear' : 'paint')
-  const over = (bar: number) => {
-    if (dragRef.current) update({ ...dragRef.current, to: bar })
+  const over = (bar: number, e: PointerEvent<HTMLElement>) => {
+    if (!dragRef.current) return
+    // no button held: the release happened outside the window, so this drag is over
+    if (e.buttons === 0) return update(null)
+    update({ ...dragRef.current, to: bar })
   }
   const inDrag = (bar: number, kind: 'slots' | 'loop') =>
     !!drag && (kind === 'loop') === (drag.kind === 'loop') && bar >= Math.min(drag.from, drag.to) && bar <= Math.max(drag.from, drag.to)
@@ -147,7 +152,7 @@ export function ArrangeSection(p: ArrangeSectionProps) {
                           releaseCapture(e)
                           update({ kind: 'loop', from: bar, to: bar })
                         }}
-                        onPointerOver={() => over(bar)}
+                        onPointerOver={(e) => over(bar, e)}
                       />
                     )
                   })}
@@ -168,7 +173,7 @@ export function ArrangeSection(p: ArrangeSectionProps) {
                           releaseCapture(e)
                           update({ kind: slotKind(bar), from: bar, to: bar })
                         }}
-                        onPointerOver={() => over(bar)}
+                        onPointerOver={(e) => over(bar, e)}
                         onClick={keyPress(bar)}
                       >
                         <i className="lamp" aria-hidden="true" />

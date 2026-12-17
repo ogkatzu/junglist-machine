@@ -509,12 +509,40 @@ describe('song mode', () => {
     expect(steps[steps.length - 1]).toBeNull()
   })
 
-  test('an undo that empties the arrangement ends at the next 16th', async () => {
+  test('an undo that empties the arrangement ends at the next bar', async () => {
     const { engine, tick, ended } = await playingSong()
     tick(0)
     engine.setSong(amenSong())
-    tick(1)
+    for (let n = 1; n < 16; n++) tick(n)
+    expect(ended).not.toHaveBeenCalled()
+    expect(fake.sources).toHaveLength(1)
+    tick(16)
     expect(ended).toHaveBeenCalledTimes(1)
+  })
+
+  test('turning the loop off while playing carries on from the playhead', async () => {
+    let s = arranged()
+    s = applySongAction(s, { type: 'paintBars', from: 3, to: 9 }) // A painted through bar 10
+    s = applySongAction(s, { type: 'setLoop', start: 0, end: 2 })
+    s = applySongAction(s, { type: 'toggleLoop' })
+    const { engine, tick, steps } = await playingSong(s)
+    for (let n = 0; n < 16 * 9; n++) tick(n) // nine bars of the loop 0,1,0,1…: the playhead is in bar 0
+    engine.setSong(applySongAction(s, { type: 'toggleLoop' }))
+    tick(16 * 9)
+    expect(steps[steps.length - 1]).toBe(16) // carries on into bar 1, not to bar 9 or the end
+  })
+
+  test('turning the loop on while playing goes to the loop start at the next bar', async () => {
+    let s = arranged()
+    s = applySongAction(s, { type: 'paintBars', from: 3, to: 9 })
+    s = applySongAction(s, { type: 'setLoop', start: 6, end: 8 })
+    const { engine, tick, steps } = await playingSong(s)
+    for (let n = 0; n < 16 * 3 + 4; n++) tick(n) // in bar 3
+    engine.setSong(applySongAction(s, { type: 'toggleLoop' }))
+    for (let n = 16 * 3 + 4; n < 16 * 4; n++) tick(n)
+    expect(steps[steps.length - 1]).toBe(16 * 3 + 15)
+    tick(16 * 4)
+    expect(steps[steps.length - 1]).toBe(16 * 6)
   })
 
   test('pattern mode is the default and ignores the arrangement', async () => {

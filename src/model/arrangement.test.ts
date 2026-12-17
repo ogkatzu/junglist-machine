@@ -1,4 +1,4 @@
-import { ARRANGE_BARS, clearBars, emptyArrangement, lastPaintedBar, nextSection, paintBars, setLoop, setSection, slotStep, songTick, toggleLoop } from './arrangement'
+import { ARRANGE_BARS, clearBars, emptyArrangement, firstBar, lastPaintedBar, nextBar, nextSection, paintBars, setLoop, setSection, slotStep, toggleLoop } from './arrangement'
 import { createSong } from './song'
 
 const slots = (a: ReturnType<typeof emptyArrangement>, from: number, to: number) =>
@@ -77,24 +77,30 @@ test('lastPaintedBar', () => {
   expect(lastPaintedBar(paintBars(emptyArrangement(), 9, 9, 'A', 2))).toBe(10)
 })
 
-describe('songTick', () => {
-  const painted = paintBars(emptyArrangement(), 0, 0, 'A', 4)
-  test('plays from bar 1 to the last painted bar, then ends', () => {
-    expect(songTick(painted, 0)).toEqual({ bar: 0, step: 0 })
-    expect(songTick(painted, 63)).toEqual({ bar: 3, step: 15 })
-    expect(songTick(painted, 64)).toBeNull()
+describe('the playhead moves bar by bar', () => {
+  const painted = paintBars(emptyArrangement(), 0, 0, 'A', 4) // bars 0–3
+  test('from bar 1 to the last painted bar, then the end', () => {
+    expect(firstBar(painted)).toBe(0)
+    expect(nextBar(painted, 0)).toBe(1)
+    expect(nextBar(painted, 3)).toBeNull()
   })
-  test('with the loop on, it starts at the loop and wraps', () => {
+  test('with the loop on it starts at the loop and wraps', () => {
     const a = toggleLoop(setLoop(painted, 4, 6))
-    expect(songTick(a, 0)).toEqual({ bar: 4, step: 0 })
-    expect(songTick(a, 31)).toEqual({ bar: 5, step: 15 })
-    expect(songTick(a, 32)).toEqual({ bar: 4, step: 0 })
+    expect(firstBar(a)).toBe(4)
+    expect(nextBar(a, 4)).toBe(5)
+    expect(nextBar(a, 5)).toBe(4)
   })
-  test('a loop that is off is ignored', () => {
-    expect(songTick(setLoop(painted, 4, 6), 0)).toEqual({ bar: 0, step: 0 })
+  test('a loop turned on while playing elsewhere goes to its start at the next bar', () => {
+    const a = toggleLoop(setLoop(painted, 8, 12))
+    expect(nextBar(a, 2)).toBe(8)
+    expect(nextBar(a, 20)).toBe(8)
+  })
+  test('a loop turned off carries on from where the playhead is', () => {
+    const a = setLoop(paintBars(painted, 0, 15, 'A', 4), 4, 6)
+    expect(nextBar(a, 5)).toBe(6)
   })
   test('nothing painted and no loop has nothing to play', () => {
-    expect(songTick(emptyArrangement(), 0)).toBeNull()
+    expect(firstBar(emptyArrangement())).toBeNull()
   })
 })
 
