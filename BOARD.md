@@ -3,11 +3,10 @@
 Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/superpowers/specs/2026-12-14-jungelist-machine-design.md)
 
 ## 🎯 Next
-- [ ] v0.5 Arrange: spec + plan (one drum lane of bar slots, section markers, loop bracket)
 - [ ] v0.6 Export: WAV render
 
 ## 🔨 In Progress
-- [ ] v0.4 Save — branch `v0.4-save`, awaiting listen test and merge (v0.3.1 leftovers folded in and fixed)
+- [ ] v0.5 Arrange — branch `v0.5-arrange`, awaiting listen test and merge
 
 ## 📋 Backlog
 **Phase 1 — Chop & Groove**
@@ -22,8 +21,9 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - [x] Undo/redo
 
 **Phase 2 — Timeline, save & export**
-- [ ] Timeline lanes & clips
-- [ ] Section markers, loop region, mute/solo/volume
+- [x] Timeline lanes & clips (drums lane; more lanes arrive with their phases)
+- [x] Section markers, loop region
+- [ ] Mute/solo/volume per lane (once there is more than one lane)
 - [x] Autosave + project list (IndexedDB)
 - [x] Project file export/import
 - [ ] WAV export (offline render)
@@ -57,6 +57,7 @@ Spec: [docs/superpowers/specs/2026-12-14-jungelist-machine-design.md](docs/super
 - _none yet_
 
 ## ✅ Done
+- [x] v0.4 Save — merged (PR #3), tagged v0.4.0
 - [x] v0.3.1 Polish — merged (PR #2), tagged v0.3.1
   - [x] Phase 1 review minors (tails after Stop, eject lamp, empty undo steps, slice readout, load error, buffer ids, mid-bar start, fader cancel, waveform redraw)
   - [x] v0.3 leftovers (NaN roll, SPARSE stays sparse, hand-set drums survive re-chop)

@@ -6,7 +6,7 @@ The panel is styled after a 90s hardware drum machine.
 
 ## Status
 
-**v0.4.0: Save.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets, and program and roll steps by hand. Your work saves itself, and the app reopens your last project. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
+**v0.5.0: Arrange.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets, program and roll steps by hand, and arrange patterns A, B and C into a whole tune. Your work saves itself, and the app reopens your last project. See [CHANGELOG.md](CHANGELOG.md) for what each version added and [BOARD.md](BOARD.md) for what's next.
 
 ## Run it
 
@@ -18,6 +18,8 @@ npm run dev        # open http://localhost:5173
 ```
 
 Drop an audio file of a drum break (WAV, MP3, AIFF; under 30 seconds) onto the cartridge slot, then press **START**. Click a slice on the waveform to hear it and see which drum it was guessed as; press a **DRUM** key to correct it. Then pick a groove under **GROOVES**.
+
+Press **ARRANGE** at the top to lay out the tune: light a PATTERN key, then press or drag along the bars to paint it in. Press above a bar to label it INTRO, DROP, BREAKDOWN or OUTRO, and drag along the thin row above the bars to set a loop (the **LOOP** key turns it on). With ARRANGE lit, **START** plays the whole song; with CHOP+GROOVE lit it loops the pattern.
 
 Your work is saved in this browser as you go. Press the project name at the top to open **PROJECTS**: start a new project, rename, duplicate or delete one, or switch between them. **EXPORT FILE** writes a `.jungle` file with the song and its break inside, to keep a copy or open it on another computer with **IMPORT FILE**. Clearing the browser's site data deletes saved projects, so export the ones you care about.
 
@@ -59,5 +61,6 @@ src/
 - [Rolls & groove presets spec](docs/superpowers/specs/2026-12-15-rolls-groove-presets-design.md): v0.3.0, including drum guessing and the DRUM keys
 - [v0.3.1 polish spec](docs/superpowers/specs/2026-12-15-polish-v0.3.1-design.md): the fixes, REDO, keyboard pads and the design pass
 - [v0.4 save spec](docs/superpowers/specs/2026-12-17-save-v0.4-design.md): autosave, the PROJECTS panel and `.jungle` files
+- [v0.5 arrange spec](docs/superpowers/specs/2026-12-17-arrange-v0.5-design.md): the ARRANGE view, sections and the loop
 
 When a phase lands on `main`, bump `version` in `package.json` and add its entry to `CHANGELOG.md`.
