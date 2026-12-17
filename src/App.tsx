@@ -5,6 +5,7 @@ import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakBytes, deco
 import { audioId } from './model/sanitize'
 import { chopEqual, slicesFromOnsets, type BreakInfo, type ChopMode } from './model/breakInfo'
 import { STEPS_PER_BAR, emptyStep } from './model/pattern'
+import { lastPaintedBar } from './model/arrangement'
 import { createSong, type Song } from './model/song'
 import { useAutosave } from './state/useAutosave'
 import { NAME_MAX } from './state/songReducer'
@@ -16,7 +17,8 @@ import { newProjectId, type ProjectMeta, type ProjectStore, type StoredAudio } f
 import { Cartridge } from './ui/panel/Cartridge'
 import { Chassis } from './ui/panel/Chassis'
 import { EmptyWindow } from './ui/panel/EmptyWindow'
-import { Header } from './ui/panel/Header'
+import { ArrangeSection } from './ui/panel/ArrangeSection'
+import { Header, type View } from './ui/panel/Header'
 import { PictoDefs } from './ui/panel/Picto'
 import { GroovePanel } from './ui/panel/GroovePanel'
 import { SlicePanel } from './ui/panel/SlicePanel'
@@ -66,6 +68,9 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   // while playing, the steps follow the playhead until you pick a bar or a step yourself
   const [follow, setFollow] = useState(true)
   const [isPlaying, setIsPlaying] = useState(false)
+  // which screen the bottom area shows; not saved, not undoable
+  const [view, setView] = useState<View>('steps')
+  const [arrangeHelp, setArrangeHelp] = useState<string | null>(null)
   const [playingStep, setPlayingStep] = useState<number | null>(null)
   const zoom = usePanelZoom()
 
@@ -87,6 +92,15 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   useEffect(() => engine.setSong(song), [engine, song])
   useEffect(() => engine.setBreak(buffer), [engine, buffer])
   useEffect(() => engine.onStep(setPlayingStep), [engine])
+  // the song ran out: stop as if STOP was pressed
+  useEffect(
+    () =>
+      engine.onEnd(() => {
+        engine.stop()
+        setIsPlaying(false)
+      }),
+    [engine],
+  )
   useEffect(() => {
     if (!error) return
     const t = setTimeout(() => setError(null), ERROR_SHOWN_MS)
@@ -197,6 +211,8 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
 
   function play() {
     if (isPlaying) return
+    if (view === 'arrange' && lastPaintedBar(song.arrangement) < 0) return setArrangeHelp('Paint some bars with A, B or C first.')
+    engine.setMode(view === 'arrange' ? 'song' : 'pattern')
     setFollow(true)
     setIsPlaying(true)
     engine.play().catch(() => setIsPlaying(false)) // audio refused to start
@@ -204,6 +220,13 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   function stop() {
     engine.stop()
     setIsPlaying(false)
+  }
+
+  function showView(v: View) {
+    if (v === view) return
+    if (isPlaying) stop()
+    setArrangeHelp(null)
+    setView(v)
   }
 
   async function refreshList() {
@@ -325,11 +348,12 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     togglePlay: () => (isPlaying ? stop() : play()),
     undo: () => dispatch({ type: 'undo' }),
     redo: () => dispatch({ type: 'redo' }),
-    clearSelected: () => selected !== null && dispatch({ type: 'clearStep', index: selected }),
-    muteSelected: () => step && dispatch({ type: 'setStep', index: selected!, patch: { muted: !step.muted } }),
-    selectPrev: () => song.break && selectStep(((selected ?? 0) - 1 + pattern.steps.length) % pattern.steps.length),
+    // the step keys act on steps you can see, so they rest while ARRANGE is lit
+    clearSelected: () => view === 'steps' && selected !== null && dispatch({ type: 'clearStep', index: selected }),
+    muteSelected: () => view === 'steps' && step && dispatch({ type: 'setStep', index: selected!, patch: { muted: !step.muted } }),
+    selectPrev: () => view === 'steps' && song.break && selectStep(((selected ?? 0) - 1 + pattern.steps.length) % pattern.steps.length),
     hearSlice: (i) => song.break && i < song.slices.length && pickSlice(i),
-    selectNext: () => song.break && selectStep(selected === null ? 0 : (selected + 1) % pattern.steps.length),
+    selectNext: () => view === 'steps' && song.break && selectStep(selected === null ? 0 : (selected + 1) % pattern.steps.length),
   }, !panelOpen)
 
   return (
@@ -345,7 +369,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     >
       <PictoDefs />
       <Chassis>
-        <Header projectName={song.name} saveStatus={saveStatus} onProjects={openPanel} />
+        <Header projectName={song.name} saveStatus={saveStatus} onProjects={openPanel} view={view} onView={showView} />
         <section className="rowA">
           <Cartridge
             breakName={song.break?.name ?? null}
@@ -401,19 +425,40 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
         <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} canRedo={canRedo} dispatch={dispatch}>
           <GroovePanel current={pattern.preset ?? null} disabled={song.break === null} onPick={(id) => dispatch({ type: 'groove', id, seed: Date.now() })} />
         </TransportRow>
-        <StepSection
-          pattern={pattern}
-          slices={song.slices}
-          selected={selected}
-          playing={playingStep}
-          viewBar={shownBar}
-          hasBreak={song.break !== null}
-          isPlaying={isPlaying}
-          onSelect={selectStep}
-          onViewBar={showBar}
-          onPlay={play}
-          onStop={stop}
-        />
+        {view === 'steps' ? (
+          <StepSection
+            pattern={pattern}
+            slices={song.slices}
+            selected={selected}
+            playing={playingStep}
+            viewBar={shownBar}
+            hasBreak={song.break !== null}
+            isPlaying={isPlaying}
+            onSelect={selectStep}
+            onViewBar={showBar}
+            onPlay={play}
+            onStop={stop}
+          />
+        ) : (
+          <ArrangeSection
+            arrangement={song.arrangement}
+            patterns={song.patterns}
+            current={song.current}
+            playingBar={playingStep !== null ? Math.floor(playingStep / STEPS_PER_BAR) : null}
+            isPlaying={isPlaying}
+            help={arrangeHelp}
+            onPaint={(from, to) => {
+              setArrangeHelp(null)
+              dispatch({ type: 'paintBars', from, to })
+            }}
+            onClear={(from, to) => dispatch({ type: 'clearBars', from, to })}
+            onSection={(bar, name) => dispatch({ type: 'setSection', bar, name })}
+            onLoop={(start, end) => dispatch({ type: 'setLoop', start, end })}
+            onToggleLoop={() => dispatch({ type: 'toggleLoop' })}
+            onPlay={play}
+            onStop={stop}
+          />
+        )}
       </Chassis>
       {panelOpen && (
         <ProjectsPanel

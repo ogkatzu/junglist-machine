@@ -19,6 +19,8 @@ vi.mock('./audio/engine', () => ({
       return () => {}
     },
     decode: fake.decode,
+    setMode: vi.fn(),
+    onEnd: () => () => {},
   }),
 }))
 
