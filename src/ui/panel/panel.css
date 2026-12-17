@@ -222,3 +222,39 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 .bezel .screen canvas.wave{position:absolute;inset:4px 4px 0 4px;width:calc(100% - 8px);height:calc(100% - 4px)}
 .window{min-height:0;overflow:hidden}
 .rowA{min-height:0}
+/* ARRANGE: 4 rows of 32 bars */
+.arrange{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
+.astrip{flex:1;display:grid;grid-template-rows:repeat(4,1fr);gap:4px;padding:6px 12px 8px 8px;min-height:0}
+.arow{display:grid;grid-template-columns:30px 1fr;align-items:end;gap:6px}
+.anum{font:500 10px 'IBM Plex Mono',monospace;color:var(--dim);text-align:right;padding-bottom:12px;font-variant-numeric:tabular-nums}
+.acells{display:grid;grid-template-rows:14px 9px 40px;gap:2px}
+.asec,.aloop,.aslots{display:grid;grid-template-columns:repeat(32,1fr);column-gap:3px}
+.ascell{position:relative;height:14px;text-align:left;overflow:visible}
+.ascell:hover{background:rgba(217,191,140,.08)}
+.ascell.run::after{content:'';position:absolute;left:-2px;right:-2px;bottom:1px;height:1px;background:var(--silk);opacity:.7}
+.ascell.start::before{content:'';position:absolute;left:0;bottom:1px;width:1px;height:7px;background:var(--silk)}
+.ascell span{position:absolute;left:4px;bottom:3px;z-index:1;padding-right:4px;background:var(--well);font-size:8px;letter-spacing:.2em;color:var(--silk);white-space:nowrap;line-height:1}
+.ascell:focus-visible{outline:1px solid var(--silk)}
+.alcell{position:relative;height:9px;cursor:ew-resize}
+.alcell:hover{background:rgba(217,191,140,.08)}
+.alcell.in::after{content:'';position:absolute;left:-2px;right:-2px;top:3px;height:2px;background:#6b5636}
+.alcell.in.lit::after{background:var(--silk)}
+.alcell.first::after{left:0}.alcell.last::after{right:0}
+.alcell.first::before,.alcell.last::before{content:'';position:absolute;top:3px;width:2px;height:6px;background:#6b5636}
+.alcell.lit.first::before,.alcell.lit.last::before{background:var(--silk)}
+.alcell.first::before{left:0}.alcell.last::before{right:0}
+.alcell.pre{background:rgba(217,191,140,.22)}
+.aslot{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0;height:40px;touch-action:none}
+.aslot.b8{box-shadow:-2px 0 0 -0.5px var(--chassis-hi)}
+.aslot .lamp{width:10px;height:4px}
+.aslot.on .lamp{background:var(--led-on);box-shadow:inset 1px 1px 0 #ffb4a6}
+.aslot .cap{flex:1;width:100%;display:flex;align-items:center;justify-content:center;font:500 10px 'IBM Plex Mono',monospace;letter-spacing:0;
+  background:#0a0410;box-shadow:inset 1px 1px 0 #000,inset -1px -1px 0 #2a1430}
+.aslot:hover .cap{background:#1a0a20}
+.aslot.patA .cap{color:#1f140a;background:linear-gradient(var(--cap-hi),var(--cap) 45%,var(--cap-lo));box-shadow:inset 1px 1px 0 #fff3d6,inset -1px -1px 0 var(--cap-lip)}
+.aslot.patB .cap{color:#fff;background:linear-gradient(var(--cap-sel-hi),var(--cap-sel) 45%,var(--cap-sel-lo));box-shadow:inset 1px 1px 0 #8a96ff,inset -1px -1px 0 #0a1050}
+.aslot.patC .cap{color:#fff;background:linear-gradient(#d9704f,#B9482A 45%,#7c2c17);box-shadow:inset 1px 1px 0 #f0a084,inset -1px -1px 0 #4a1709}
+.aslot.pre .cap{outline:2px solid var(--silk);outline-offset:-2px}
+.aslot.pre.clear .cap{outline-color:var(--led-on)}
+.aslot:focus-visible .cap{outline:2px solid var(--silk);outline-offset:-2px}
+.arrhelp{min-height:14px;margin:0 0 0 44px}
