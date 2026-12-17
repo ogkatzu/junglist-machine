@@ -18,7 +18,7 @@ export function EmptyWindow({ error, onLoadFile }: { error: string | null; onLoa
       }}
     >
       <div className="screen emptyscreen">
-        <img src="/img/empty-break.png" alt="" />
+        <img src={`${import.meta.env.BASE_URL}img/empty-break.png`} alt="" />
         <div className="invite">
           <p>Drop a drum break here to start, or pick a file from your computer.</p>
           <Key label="CHOOSE A FILE" variant="go" onPress={() => input.current?.click()} />
