@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import type { HelpEntry } from '../help/content'
-import { findTarget, targetId } from '../help/target'
+import { allResting, findTargets, targetId } from '../help/target'
 import { Key } from './Key'
 
 /** how long the red frame blinks around the control */
@@ -20,17 +20,18 @@ export function ShowMe({ entry, onBack, onDone }: { entry: HelpEntry; onBack(): 
   const [top, setTop] = useState(false)
 
   useLayoutEffect(() => {
-    const el = findTarget(document, targetId(entry))
-    // the panel is the outside world here: the control may only exist once the view switch has landed
+    const els = findTargets(document, targetId(entry))
+    // the panel is the outside world here: the control may only exist once the view switch has landed.
+    // A control that is there but resting (no break yet) counts as not ready, so the strip says why.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setFound(el !== null)
-    if (!el) return
-    setTop(sitsLow(el))
-    el.classList.add('showme')
-    const t = setTimeout(() => el.classList.remove('showme'), BLINK_MS)
+    setFound(els.length > 0 && !allResting(els))
+    if (els.length === 0) return
+    setTop(sitsLow(els[0]))
+    for (const el of els) el.classList.add('showme')
+    const t = setTimeout(() => els.forEach((el) => el.classList.remove('showme')), BLINK_MS)
     return () => {
       clearTimeout(t)
-      el.classList.remove('showme')
+      els.forEach((el) => el.classList.remove('showme'))
     }
   }, [entry])
 

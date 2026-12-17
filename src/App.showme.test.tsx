@@ -160,3 +160,34 @@ test('the strip moves to the top when the control sits low on the machine', asyn
   expect(strip()).not.toHaveClass('top')
   vi.restoreAllMocks()
 })
+
+test('SHOW ME on START from EXPORT switches to the steps and frames START', async () => {
+  await withBreak()
+  fireEvent.click(screen.getByRole('button', { name: 'EXPORT' }))
+  showMe('STEPS', 'START')
+  expect(screen.getByRole('button', { name: 'CHOP+GROOVE' })).toHaveAttribute('aria-pressed', 'true')
+  expect(framed()).toEqual(['play'])
+})
+
+test('opening PROJECTS from the strip clears the strip, and Esc then closes only PROJECTS', async () => {
+  await app()
+  showMe('PROJECTS', 'DUPLICATE')
+  fireEvent.click(screen.getByRole('button', { name: /^Projects: / }))
+  const projects = await screen.findByRole('dialog', { name: 'Projects' })
+  expect(strip()).not.toBeInTheDocument()
+  fireEvent.keyDown(projects, { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Projects' })).not.toBeInTheDocument()
+})
+
+test('SHOW ME on keys that rest until a break is loaded frames them and says why', async () => {
+  await app()
+  guideShowMe('GROOVE')
+  expect(framed()).toEqual(['grooves'])
+  expect(strip()).toHaveTextContent('THIS SHOWS UP ONCE A BREAK IS LOADED.')
+})
+
+test('SHOW ME frames every row of an ARRANGE group', async () => {
+  await withBreak()
+  showMe('ARRANGE', 'BARS')
+  expect(framed()).toEqual(['arrange-bars', 'arrange-bars', 'arrange-bars', 'arrange-bars'])
+})

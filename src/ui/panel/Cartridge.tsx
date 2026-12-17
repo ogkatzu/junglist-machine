@@ -16,9 +16,9 @@ export function Cartridge({
   const input = useRef<HTMLInputElement>(null)
   const loaded = breakName !== null
   return (
-    <div className="cart plate" data-help="cartridge">
+    <div className="cart plate">
       <div className="strip">BREAK CARTRIDGE</div>
-      <div className="slotwell recess">
+      <div className="slotwell recess" data-help="cartridge">
         <div className={loaded ? 'cartridge' : 'cartridge empty'}>
           <div className="grip" />
           <div className="art">

@@ -50,7 +50,7 @@ const kbd = (label: string): KeyLook => ({ label, look: 'kbd' })
 export const GUIDE: GuideStep[] = [
   { n: 1, name: 'LOAD', text: "Press AMEN 165 on the empty screen, or drop your own drum break on the cartridge. Press START and you'll hear it.", show: ['starters', 'load'] },
   { n: 2, name: 'CHOP', text: 'The break is already cut into slices. Click one on the waveform to hear it. If a snare is called a kick, press the right DRUM key.', show: ['waveform'] },
-  { n: 3, name: 'GROOVE', text: 'Pick a groove under GROOVES. Press the lit one again for a fresh take. Click a step to change what it plays.', show: ['grooves'] },
+  { n: 3, name: 'GROOVE', text: 'Pick a groove under GROOVES. Press the lit one again for a fresh take. Click a step, then a slice, to change what it plays.', show: ['grooves'] },
   { n: 4, name: 'ARRANGE', text: 'Press ARRANGE. Light pattern A and drag along the bars to paint it in. Use B and C for the drop and the breakdown.', show: ['stage-arrange'] },
   { n: 5, name: 'EXPORT', text: 'Press EXPORT, type a name, press RENDER. The WAV downloads when the meter is full.', show: ['stage-export'] },
 ]
@@ -103,15 +103,15 @@ export const AREAS: HelpArea[] = [
   area('pattern', 'PATTERN · BARS', [
     { id: 'pattern', name: 'PATTERN A B C', keys: [sand('A'), sand('B'), sand('C')], text: 'Three separate grooves. The lit one is the one you see and change. Use them for different parts of the tune.' },
     { id: 'bars', name: 'BARS', keys: [sand('1'), sand('2'), sand('4')], text: 'How long the lit pattern is: 1, 2 or 4 bars of 16 steps.' },
-    { id: 'vary', name: 'VARY', keys: [go('VARY')], text: 'A random twist on the pattern you have. The main kicks and snares stay put.' },
+    { id: 'vary', name: 'VARY', keys: [go('VARY')], text: 'A random twist on the pattern you have. The first hit of each bar and the kicks on the beat stay put.' },
     { id: 'undo-redo', name: 'UNDO · REDO', keys: [dark('UNDO'), dark('REDO')], text: 'Takes back the last change, or brings it back. Cmd+Z and Shift+Cmd+Z do the same.' },
   ]),
   area('grooves', 'GROOVES', [
-    { id: 'grooves', name: 'GROOVES', keys: [sand('AMEN'), sand('2-STEP'), sand('HALF'), sand('THINK')], text: "Writes a ready-made groove into the lit pattern, built from your break's own drums. Press the lit one again for a fresh take." },
+    { id: 'grooves', name: 'GROOVES', keys: [sand('AMEN'), sand('2-STEP'), sand('HALF'), sand('THINK')], text: "Writes a ready-made groove into the lit pattern, built from your break's own drums. Press the lit one again for a fresh take.", absent: NEEDS_BREAK },
   ]),
   area('steps', 'STEPS', [
-    { id: 'play', name: 'START', keys: [go('START')], text: 'Plays. On CHOP+GROOVE it loops the lit pattern; on ARRANGE it plays the tune from bar 1, or the loop. Space does the same.' },
-    { id: 'stop', name: 'STOP', keys: [sand('STOP')], text: 'Stops, and cuts every sound at once.' },
+    { id: 'play', name: 'START', keys: [go('START')], text: 'Plays. On CHOP+GROOVE it loops the lit pattern; on ARRANGE it plays the tune from bar 1, or the loop. Space does the same.', view: 'steps' },
+    { id: 'stop', name: 'STOP', keys: [sand('STOP')], text: 'Stops, and cuts every sound at once.', view: 'steps' },
     { id: 'step-keys', name: 'STEP KEYS', keys: [sand('1'), sand('2'), sand('3'), sand('…16')], text: 'One key per sixteenth of a bar. Press one to pick it, then click a slice or press 1–8, Q–I to put a sound on it.', view: 'steps', absent: NEEDS_BREAK },
     { id: 'bar-rows', name: 'BAR ROWS', keys: [text('THE THIN ROWS ABOVE THE STEPS')], text: 'A small map of every bar in the pattern. Press a row to see that bar.', view: 'steps', absent: NEEDS_BREAK },
     { id: 'bar-keys', name: 'BAR', keys: [sand('1'), sand('2')], text: 'Which bar of the pattern the step keys show.', view: 'steps', absent: NEEDS_BREAK },

@@ -310,6 +310,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
 
   function openPanel() {
     setHelpOpen(false)
+    setShowing(null)
     setPanelMsg(null)
     setPanelOpen(true)
     void refreshList()

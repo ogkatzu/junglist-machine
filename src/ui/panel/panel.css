@@ -131,6 +131,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .readline>span{flex:none}.readline>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .chops{display:flex;align-items:flex-end;gap:12px}
 .chops .lab{margin-right:6px;padding-bottom:12px}
+.chopkeys{display:flex;align-items:flex-end;gap:12px}
 .chops .drumlab{margin-left:10px}
 .chops .drums{display:grid;grid-template-columns:repeat(3,58px);gap:4px 6px;align-self:flex-end}
 .drums .key{width:100%}.drums .key .cap{min-width:0;height:20px;padding:0 4px;font-size:8px;letter-spacing:.08em}

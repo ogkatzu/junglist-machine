@@ -76,6 +76,9 @@ async function walkStates(): Promise<{ missing: string[]; ids: Set<string> }> {
 test('every control in every state has a help entry, and every entry is on the panel somewhere', async () => {
   const { missing, ids } = await walkStates()
   expect(missing).toEqual([])
+  // tags don't nest: a broad tag around a group of tagged keys would let a new key in it pass without its own entry
+  const nested = [...document.querySelectorAll('[data-help] [data-help]')].map((el) => `${el.getAttribute('data-help')} inside ${el.parentElement!.closest('[data-help]')!.getAttribute('data-help')}`)
+  expect(nested).toEqual([])
   const keyboard = new Set(AREAS.find((a) => a.id === 'keyboard')!.entries.map((e) => e.id))
   const notFound = AREAS.flatMap((a) => a.entries)
     .map((e) => e.id)

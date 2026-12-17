@@ -53,6 +53,13 @@ describe('help content', () => {
     expect(AREAS.find((a) => a.id === 'keyboard')!.noShowMe).toBe(true)
   })
 
+  test('copy matches what the panel does', () => {
+    // VARY keeps only the first hit of each bar and the kicks on the beat (model/vary.ts isProtected)
+    expect(entryById('vary')!.text).not.toMatch(/snare/i)
+    // a step press only picks the step; a slice then goes on it
+    expect(GUIDE[2].text).toMatch(/then a slice/i)
+  })
+
   test('entryById finds an entry and returns undefined for an unknown id', () => {
     expect(entryById('grooves')?.name).toBe('GROOVES')
     expect(entryById('nope')).toBeUndefined()
