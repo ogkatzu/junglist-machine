@@ -6,6 +6,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17 — Save
+
+### Added
+- Your work saves itself in this browser about a second after each change. A readout beside the project name says SAVED, SAVING or NOT SAVED.
+- The app reopens your last project on start, with its break, slices, drums, patterns, tempo and swing.
+- The project name in the header is a key that opens PROJECTS: open, NEW, RENAME, DUPLICATE, DELETE (asks SURE? first), EXPORT FILE and IMPORT FILE.
+- `.jungle` project files: one file holding the song and the original break, to keep a copy or open it on another computer.
+- When the browser refuses storage (private window, disk full), the app keeps working and says plainly that work isn't being kept.
+
+### Changed
+- A break is now known by its file's contents, so the same file is the same break on any computer.
+- Songs from storage or a file are checked on the way in; out-of-range values are repaired, and a song that makes no sense is refused.
+
+### Fixed
+- M mutes by key position, so it works on any keyboard layout.
+- Ejecting while playing restarts the click from beat 1.
+- Loading a break while the click plays no longer lets one stray click through.
+- RESET on a step from older data no longer adds an empty undo step.
+
 ## [0.3.1] - 2026-12-15 — Polish
 
 ### Added
@@ -76,7 +95,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Audio engine with play, stop and tempo (Space starts and stops).
 - Metronome click at 170 BPM.
 
-[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/ogkatzu/junglist-machine/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/ogkatzu/junglist-machine/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ogkatzu/junglist-machine/compare/v0.1.0...v0.2.0

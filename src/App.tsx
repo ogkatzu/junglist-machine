@@ -1,10 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { detectOnsets } from './audio/analysis/onsets'
 import { createToneEngine, type AudioEngine } from './audio/engine'
-import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakFile, kindsFor, mono } from './audio/load'
+import { BreakLoadError, analyseBreak, breakNameFromFile, decodeBreakBytes, decodeBreakFile, kindsFor, mono } from './audio/load'
+import { audioId } from './model/sanitize'
 import { chopEqual, slicesFromOnsets, type BreakInfo, type ChopMode } from './model/breakInfo'
 import { STEPS_PER_BAR, emptyStep } from './model/pattern'
+import { createSong, type Song } from './model/song'
+import { useAutosave } from './state/useAutosave'
+import { NAME_MAX } from './state/songReducer'
 import { useSong } from './state/useSong'
+import { ProjectsPanel } from './ui/panel/ProjectsPanel'
+import { idbStore } from './storage/idb'
+import { decodeProject, encodeProject, ProjectFileError } from './storage/projectFile'
+import { newProjectId, type ProjectMeta, type ProjectStore, type StoredAudio } from './storage/store'
 import { Cartridge } from './ui/panel/Cartridge'
 import { Chassis } from './ui/panel/Chassis'
 import { EmptyWindow } from './ui/panel/EmptyWindow'
@@ -32,9 +40,23 @@ function usePanelZoom(): number {
   return zoom
 }
 
-function App() {
+/** how long an exported file's download link stays valid */
+const EXPORT_URL_MS = 30000
+
+function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const { song, dispatch, canUndo, canRedo } = useSong()
   const [engine] = useState<AudioEngine>(createToneEngine)
+  // a browser that refuses storage gives null, and the app works without saving
+  const [source] = useState(() => (storeSource ?? idbStore()).catch(() => null))
+  // undefined while opening; null when the browser refuses storage
+  const [store, setStore] = useState<ProjectStore | null | undefined>(undefined)
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const { status: saveStatus, markSaved, flush, cancel, fail, recover } = useAutosave(store, projectId, song)
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [projects, setProjects] = useState<ProjectMeta[]>([])
+  const [panelMsg, setPanelMsg] = useState<string | null>(null)
+  // original break files by id: what EXPORT FILE writes, even when the browser refuses storage
+  const audioFiles = useRef(new Map<string, StoredAudio>())
   // decoded audio per break, so undoing a load or an eject finds the right sound again
   const [buffers, setBuffers] = useState<ReadonlyMap<string, AudioBuffer>>(() => new Map())
   const [error, setError] = useState<string | null>(null)
@@ -71,12 +93,62 @@ function App() {
     return () => clearTimeout(t)
   }, [error])
 
+  /** Decodes a stored project's break so it plays; a missing or broken file leaves the song silent with a message. */
+  async function attachAudio(s: ProjectStore, opened: Song) {
+    const id = opened.break?.id
+    if (!id) return
+    try {
+      const a = audioFiles.current.get(id) ?? (await s.getAudio(id))
+      if (!a) throw new Error('missing')
+      audioFiles.current.set(id, a)
+      const decoded = await decodeBreakBytes(a.bytes, (b) => engine.decode(b))
+      setBuffers((m) => new Map(m).set(id, decoded))
+    } catch {
+      setError("This project's break audio is missing. Load the break again.")
+    }
+  }
+
+  /** On start: open the last project, or begin a fresh one. */
+  useEffect(() => {
+    let live = true
+    void source.then(async (s) => {
+      if (!live) return
+      setStore(s)
+      let id: string | null = null
+      let opened: Song | null = null
+      try {
+        id = s ? await s.getLast() : null
+        opened = s && id ? await s.load(id) : null
+      } catch {
+        opened = null
+      }
+      if (!live) return
+      if (s && id && opened) {
+        await attachAudio(s, opened)
+        if (!live) return
+        markSaved(id, opened)
+        dispatch({ type: 'reset', song: opened })
+        setProjectId(id)
+      } else setProjectId(newProjectId())
+    })
+    return () => {
+      live = false
+    }
+    // once, on start
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source])
+
   async function loadFile(file: File) {
     setError(null)
     try {
-      const decoded = await decodeBreakFile(file, (bytes) => engine.decode(bytes))
-      const { info, slices } = await analyseBreak(decoded, breakNameFromFile(file.name))
+      const { audio: decoded, bytes } = await decodeBreakFile(file, (b) => engine.decode(b))
+      const { info, slices } = await analyseBreak(decoded, breakNameFromFile(file.name), await audioId(bytes))
       setBuffers((m) => new Map(m).set(breakKey(info), decoded))
+      if (info.id) {
+        const a = { bytes, type: file.type || 'audio/wav' }
+        audioFiles.current.set(info.id, a)
+        store?.putAudio(info.id, a.bytes, a.type).then(recover, fail)
+      }
       setError(null)
       setPickedSlice(null)
       setSelectedStep(null)
@@ -134,6 +206,121 @@ function App() {
     setIsPlaying(false)
   }
 
+  async function refreshList() {
+    setProjects(store ? await store.list().catch(() => []) : [])
+  }
+
+  function openPanel() {
+    setPanelMsg(null)
+    setPanelOpen(true)
+    void refreshList()
+  }
+
+  /** Puts a song on the panel as the open project: playback stops, undo starts afresh. */
+  async function switchTo(id: string, opened: Song, written: boolean) {
+    stop()
+    recover() // a failure belonged to the project being left
+    setPickedSlice(null)
+    setSelectedStep(null)
+    setViewBar(0)
+    setFollow(true)
+    setError(null)
+    if (store) await attachAudio(store, opened)
+    if (written) {
+      markSaved(id, opened)
+      store?.setLast(id).catch(() => {})
+    }
+    dispatch({ type: 'reset', song: opened })
+    setProjectId(id)
+  }
+
+  async function openProject(id: string) {
+    if (!store) return
+    flush()
+    const opened = await store.load(id).catch(() => null)
+    if (!opened) return setPanelMsg("That project couldn't be opened.")
+    await switchTo(id, opened, true)
+    setPanelOpen(false)
+  }
+
+  async function newProject() {
+    flush()
+    // not written until it differs from a fresh song
+    await switchTo(newProjectId(), createSong(), false)
+    setPanelOpen(false)
+  }
+
+  async function duplicateProject() {
+    flush()
+    const id = newProjectId()
+    const copy = { ...song, name: `${song.name} COPY`.slice(0, NAME_MAX) }
+    try {
+      await store?.save(id, copy)
+    } catch {
+      return setPanelMsg("The copy couldn't be saved.")
+    }
+    await switchTo(id, copy, true)
+    await refreshList()
+  }
+
+  async function deleteProject() {
+    if (!projectId) return
+    cancel(projectId)
+    if (store) {
+      try {
+        await store.remove(projectId)
+      } catch {
+        return setPanelMsg("That project couldn't be deleted.")
+      }
+    }
+    const rest = store ? await store.list().catch(() => []) : []
+    const next = rest[0] && store ? await store.load(rest[0].id).catch(() => null) : null
+    if (next) await switchTo(rest[0].id, next, true)
+    else await switchTo(newProjectId(), createSong(), false)
+    setProjects(rest)
+  }
+
+  async function exportProject() {
+    const id = song.break?.id
+    let audio = id ? (audioFiles.current.get(id) ?? null) : null
+    if (id && !audio && store) audio = await store.getAudio(id).catch(() => null)
+    const url = URL.createObjectURL(new Blob([encodeProject(song, audio)], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${song.name.replace(/[\\/:*?"<>|]/g, '-')}.jungle`
+    // some browsers only download a link that is in the page, and cancel if its URL goes too soon
+    a.style.display = 'none'
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), EXPORT_URL_MS)
+  }
+
+  async function importProject(file: File) {
+    setPanelMsg(null)
+    try {
+      if (file.size > 80 * 1024 * 1024) throw new ProjectFileError('That project file is too big.')
+      const { song: opened, audio } = await decodeProject(await file.text())
+      if (audio) {
+        const decoded = await decodeBreakBytes(audio.bytes, (b) => engine.decode(b)).catch(() => {
+          throw new ProjectFileError("The break in that project file isn't audio we can read.")
+        })
+        audioFiles.current.set(audio.id, { bytes: audio.bytes, type: audio.type })
+        setBuffers((m) => new Map(m).set(audio.id, decoded))
+      }
+      flush()
+      const id = newProjectId()
+      // a failed write leaves it to autosave, which retries and says NOT SAVED if it fails again
+      const written = store ? await store.save(id, opened).then(() => true, () => false) : false
+      await switchTo(id, opened, written)
+      // after the switch, so a failure here stays with the imported project
+      if (audio && store) await store.putAudio(audio.id, audio.bytes, audio.type).then(recover, fail)
+      setPanelOpen(false)
+    } catch (e) {
+      setPanelMsg(e instanceof ProjectFileError ? e.message : "That project file couldn't be opened.")
+    }
+  }
+
   useKeyboard({
     togglePlay: () => (isPlaying ? stop() : play()),
     undo: () => dispatch({ type: 'undo' }),
@@ -143,7 +330,7 @@ function App() {
     selectPrev: () => song.break && selectStep(((selected ?? 0) - 1 + pattern.steps.length) % pattern.steps.length),
     hearSlice: (i) => song.break && i < song.slices.length && pickSlice(i),
     selectNext: () => song.break && selectStep(selected === null ? 0 : (selected + 1) % pattern.steps.length),
-  })
+  }, !panelOpen)
 
   return (
     <div
@@ -158,7 +345,7 @@ function App() {
     >
       <PictoDefs />
       <Chassis>
-        <Header projectName={song.name} />
+        <Header projectName={song.name} saveStatus={saveStatus} onProjects={openPanel} />
         <section className="rowA">
           <Cartridge
             breakName={song.break?.name ?? null}
@@ -228,6 +415,23 @@ function App() {
           onStop={stop}
         />
       </Chassis>
+      {panelOpen && (
+        <ProjectsPanel
+          projects={projects}
+          currentId={projectId}
+          currentName={song.name}
+          storageOff={saveStatus === 'off'}
+          message={panelMsg}
+          onOpen={(id) => void openProject(id)}
+          onNew={() => void newProject()}
+          onRename={(name) => dispatch({ type: 'rename', name })}
+          onDuplicate={() => void duplicateProject()}
+          onDelete={() => void deleteProject()}
+          onExport={() => void exportProject()}
+          onImport={(f) => void importProject(f)}
+          onClose={() => setPanelOpen(false)}
+        />
+      )}
     </div>
   )
 }

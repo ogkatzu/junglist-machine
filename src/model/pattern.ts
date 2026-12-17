@@ -72,9 +72,10 @@ export function updateStep(p: Pattern, index: number, patch: Partial<Step>): Pat
   next.volume = clamp(next.volume, 0, 1)
   next.length = clamp(next.length, 0.1, 1)
   if (next.roll !== undefined) next.roll = (Number.isFinite(next.roll) ? clamp(Math.round(next.roll), 1, 4) : 1) as Roll
-  const old = p.steps[index]
-  const keys = new Set([...Object.keys(old), ...Object.keys(next)]) as Set<keyof Step>
-  if ([...keys].every((k) => old[k] === next[k])) return p
+  // compare with defaults filled in, so a step saved before a field existed counts as unchanged
+  const was = { ...emptyStep(), ...p.steps[index] }
+  const now = { ...emptyStep(), ...next }
+  if ((Object.keys(now) as (keyof Step)[]).every((k) => was[k] === now[k])) return p
   const steps = p.steps.slice()
   steps[index] = next
   return { ...p, steps }

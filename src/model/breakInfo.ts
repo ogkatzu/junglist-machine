@@ -16,7 +16,7 @@ export interface BreakInfo {
   durationSec: number
   bars: number
   originalTempo: number
-  /** from the audio itself (see breakId); older breaks without one are told apart by name and length */
+  /** SHA-256 of the break's file bytes (see audioId); older breaks without one are told apart by name and length */
   id?: string
 }
 

@@ -98,3 +98,10 @@ describe('updateStep polish', () => {
     expect(updateStep(q, 0, { roll: Infinity as Roll }).steps[0].roll).toBe(1)
   })
 })
+
+test('RESET on a step with no roll key adds no undo step', () => {
+  const p = emptyPattern(1)
+  const { roll: _roll, ...noRoll } = emptyStep()
+  const old = { ...p, steps: p.steps.map((st, i) => (i === 0 ? (noRoll as typeof st) : st)) }
+  expect(updateStep(old, 0, emptyStep())).toBe(old)
+})

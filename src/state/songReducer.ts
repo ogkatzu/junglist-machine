@@ -13,7 +13,7 @@ import {
 } from '../model/pattern'
 import { clampTempo, type Song } from '../model/song'
 import { mulberry32, vary } from '../model/vary'
-import { push, redo, undo, type History } from './history'
+import { initHistory, push, redo, undo, type History } from './history'
 import { dealGroove, fillGroove, type GrooveId } from '../model/grooves'
 
 export type SongAction =
@@ -31,10 +31,14 @@ export type SongAction =
   | { type: 'groove'; id: GrooveId; seed: number }
   | { type: 'setTempo'; bpm: number }
   | { type: 'setSwing'; swing: number }
+  | { type: 'rename'; name: string }
+  /** opens another song: replaces the present and starts undo history afresh */
+  | { type: 'reset'; song: Song }
   | { type: 'undo' }
   | { type: 'redo' }
 
 const HAND_SET_TOLERANCE_SEC = 0.02
+export const NAME_MAX = 32
 
 const withCurrent = (s: Song, f: (p: Pattern) => Pattern): Song => {
   const next = f(s.patterns[s.current])
@@ -117,6 +121,11 @@ export function applySongAction(s: Song, a: SongAction): Song {
       const swing = Math.round(Math.min(0.3, Math.max(0, Number.isFinite(a.swing) ? a.swing : s.swing)) * 100) / 100
       return swing === s.swing ? s : { ...s, swing }
     }
+    case 'rename': {
+      const name = a.name.trim().slice(0, NAME_MAX)
+      return !name || name === s.name ? s : { ...s, name }
+    }
+    case 'reset':
     case 'undo':
     case 'redo':
       return s
@@ -124,6 +133,7 @@ export function applySongAction(s: Song, a: SongAction): Song {
 }
 
 export function songReducer(h: History<Song>, a: SongAction): History<Song> {
+  if (a.type === 'reset') return initHistory(a.song)
   if (a.type === 'undo') return undo(h)
   if (a.type === 'redo') return redo(h)
   return push(h, applySongAction(h.present, a))

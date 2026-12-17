@@ -201,18 +201,24 @@ export function createToneEngine(): AudioEngine {
       forward = buffer ? new Tone.ToneAudioBuffer(buffer) : null
       backward = buffer ? reversedCopy(buffer) : null
       if (!playing) return
+      // either way the new mode starts from beat 1, not wherever the old one had got to
       if (forward && mode === 'click') {
-        // the groove starts from beat 1, not wherever the click had got to
         transport.stop()
         clearSchedule()
+        // drop any click already scheduled in the lookahead; a new synth is made when needed
+        click?.dispose()
+        click = null
         transport.position = 0
         scheduleGroove()
         transport.start()
       } else if (!forward && mode === 'groove') {
+        transport.stop()
         clearSchedule()
         Tone.getDraw().cancel(0)
         emit(null)
+        transport.position = 0
         scheduleClick()
+        transport.start()
       }
     },
     setSong(next) {
