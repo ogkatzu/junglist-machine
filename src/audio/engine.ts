@@ -1,10 +1,11 @@
 import * as Tone from 'tone'
 import type { Slice } from '../model/breakInfo'
-import { firstBar, nextBar, slotStep } from '../model/arrangement'
+import { firstBar, nextBar } from '../model/arrangement'
 import { STEPS_PER_BAR, type Step } from '../model/pattern'
 import { DEFAULT_TEMPO, clampTempo, type Song } from '../model/song'
 import { planHit, rollHits, stepDuration, swingDelay, type Hit } from './hits'
 import { isAccent } from './metronome'
+import { songStep, stepSound } from './planner'
 
 export interface AudioEngine {
   /** Unlocks audio, starts from bar 1. No-op if already playing. */
@@ -157,21 +158,21 @@ export function createToneEngine(): AudioEngine {
             return
           }
           shown = tick.bar * STEPS_PER_BAR + tick.step
-          const slot = s.arrangement.slots[tick.bar]
+          const slot = songStep(s, tick.bar, tick.step)
           if (!slot) {
             Tone.getDraw().schedule(() => emit(shown), time + swingDelay(tick.step, s.tempo, s.swing))
             return
           }
-          pattern = s.patterns[slot.pattern]
-          index = slotStep(slot, pattern.bars, tick.step)
+          pattern = slot.pattern
+          index = slot.index
         }
-        const step = pattern.steps[index]
-        const at = time + swingDelay(index, s.tempo, s.swing)
+        const plan = stepSound(s, pattern, index)
+        const at = time + plan.swing
         Tone.getDraw().schedule(() => emit(shown), at)
-        const hit = planHit(step, step.slice === null ? undefined : s.slices[step.slice], s.break.durationSec, s.tempo, s.break.originalTempo)
-        if (!hit) return
-        // a swung step starts late, so its roll fits in what is left of the step
-        playRoll(hit, at, stepDuration(s.tempo) - (at - time), step.roll)
+        for (const r of plan.hits) {
+          choke(at + r.delay)
+          voice = sound(r.hit, at + r.delay)
+        }
       },
       '16n',
       0,
