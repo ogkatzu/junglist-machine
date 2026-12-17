@@ -16,7 +16,7 @@ const fake = vi.hoisted(() => {
     }),
     clear: vi.fn((id: number) => { transport.active.delete(id) }),
   }
-  const synth = { triggerAttackRelease: vi.fn(), toDestination: vi.fn() }
+  const synth = { triggerAttackRelease: vi.fn(), toDestination: vi.fn(), dispose: vi.fn() }
   synth.toDestination.mockReturnValue(synth)
   const start = vi.fn(() => {
     calls.push('Tone.start')
@@ -79,6 +79,7 @@ beforeEach(() => {
   fake.transport.scheduleRepeat.mockClear()
   fake.transport.active.clear()
   fake.synth.triggerAttackRelease.mockClear()
+  fake.synth.dispose.mockClear()
   fake.start.mockClear()
   fake.sources.length = 0
   fake.draw.cancel.mockClear()
@@ -222,6 +223,25 @@ describe('break sequencer', () => {
     const second = engine.play()
     await Promise.all([first, second])
     expect(fake.transport.start).toHaveBeenCalledTimes(1)
+  })
+
+  test('ejecting while playing restarts the click from beat 1', async () => {
+    const engine = await playingSequencer()
+    fake.calls.length = 0
+    fake.transport.position = '0:2:0'
+    engine.setBreak(null)
+    expect(fake.calls).toEqual(['transport.stop', 'transport.start'])
+    expect(fake.transport.position).toBe(0)
+    scheduledClick()(1)
+    expect(fake.synth.triggerAttackRelease.mock.calls[0][0]).toBe('C6')
+  })
+
+  test('loading a break while the click plays drops the click', async () => {
+    const engine = createToneEngine()
+    await engine.play()
+    engine.setSong(amenSong())
+    engine.setBreak(fakeBuffer())
+    expect(fake.synth.dispose).toHaveBeenCalled()
   })
 
   test('muted steps make no sound', async () => {
@@ -386,6 +406,7 @@ test('after stop then play, the first click is the accented one', async () => {
   expect(fake.transport.position).toBe(0)
   await engine.play()
   fake.synth.triggerAttackRelease.mockClear()
+  fake.synth.dispose.mockClear()
   const click = scheduledClick()
   click(1)
   expect(fake.synth.triggerAttackRelease.mock.calls[0][0]).toBe('C6')

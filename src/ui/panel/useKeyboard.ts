@@ -45,7 +45,7 @@ export function useKeyboard(handlers: KeyHandlers): void {
     // arrows inside a slider move the fader, not the selection
     const inSlider = e.target instanceof HTMLElement && e.target.getAttribute('role') === 'slider'
     if (e.key === 'Delete' || e.key === 'Backspace') handlers.clearSelected()
-    else if (e.key === 'm' || e.key === 'M') handlers.muteSelected()
+    else if (e.code === 'KeyM') handlers.muteSelected()
     else if (e.key === 'ArrowLeft' && !inSlider) handlers.selectPrev()
     else if (e.key === 'ArrowRight' && !inSlider) handlers.selectNext()
     else if (!inSlider && !e.repeat && PAD_KEYS.includes(e.code)) handlers.hearSlice(PAD_KEYS.indexOf(e.code))

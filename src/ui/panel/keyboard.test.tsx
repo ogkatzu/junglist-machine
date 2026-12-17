@@ -61,7 +61,7 @@ test('Delete clears, M mutes, arrows move the selection', () => {
   const { h } = setup()
   fireEvent.keyDown(document.body, { key: 'Delete' })
   fireEvent.keyDown(document.body, { key: 'Backspace' })
-  fireEvent.keyDown(document.body, { key: 'm' })
+  fireEvent.keyDown(document.body, { key: 'm', code: 'KeyM' })
   fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
   fireEvent.keyDown(document.body, { key: 'ArrowRight' })
   expect(h.clearSelected).toHaveBeenCalledTimes(2)
@@ -72,7 +72,7 @@ test('Delete clears, M mutes, arrows move the selection', () => {
 
 test('M with Cmd held is not a mute', () => {
   const { h } = setup()
-  fireEvent.keyDown(document.body, { key: 'm', metaKey: true })
+  fireEvent.keyDown(document.body, { key: 'm', code: 'KeyM', metaKey: true })
   expect(h.muteSelected).not.toHaveBeenCalled()
 })
 
@@ -101,4 +101,10 @@ test('pads follow the key position, so they work on any keyboard layout', () => 
   fireEvent.keyDown(document.body, { key: '/', code: 'KeyQ' })
   fireEvent.keyDown(document.body, { key: '&', code: 'Digit1' })
   expect(h.hearSlice.mock.calls).toEqual([[8], [0]])
+})
+
+test('M mutes by key position, so it works on any layout', () => {
+  const { h } = setup()
+  fireEvent.keyDown(document.body, { key: 'צ', code: 'KeyM' })
+  expect(h.muteSelected).toHaveBeenCalledTimes(1)
 })
