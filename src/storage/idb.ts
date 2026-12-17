@@ -1,0 +1,78 @@
+import { sanitizeSong } from '../model/sanitize'
+import { byNewest, unusedAudio, type ProjectStore, type StoredAudio, type StoredProject } from './store'
+
+const DB_NAME = 'junglist-machine'
+const DB_VERSION = 1
+const LAST = 'last'
+
+const done = <T>(req: IDBRequest<T>) =>
+  new Promise<T>((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+
+const finished = (tx: IDBTransaction) =>
+  new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error ?? new Error('storage write aborted'))
+  })
+
+function open(): Promise<IDBDatabase> {
+  if (typeof indexedDB === 'undefined') return Promise.reject(new Error('this browser has no IndexedDB'))
+  const req = indexedDB.open(DB_NAME, DB_VERSION)
+  req.onupgradeneeded = () => {
+    const db = req.result
+    db.createObjectStore('projects', { keyPath: 'id' })
+    db.createObjectStore('audio')
+    db.createObjectStore('meta')
+  }
+  return done(req)
+}
+
+/** Projects and break audio in the browser's IndexedDB. Rejects when the browser refuses storage. */
+export async function idbStore(): Promise<ProjectStore> {
+  const db = await open()
+  const store = (name: string, mode: IDBTransactionMode = 'readonly') => db.transaction(name, mode).objectStore(name)
+  return {
+    async list() {
+      const all = await done(store('projects').getAll() as IDBRequest<StoredProject[]>)
+      return all.map(({ id, name, updatedAt }) => ({ id, name, updatedAt })).sort(byNewest)
+    },
+    async load(id) {
+      const p = await done(store('projects').get(id) as IDBRequest<StoredProject | undefined>)
+      return p ? sanitizeSong(p.song) : null
+    },
+    async save(id, song) {
+      const tx = db.transaction('projects', 'readwrite')
+      tx.objectStore('projects').put({ id, name: song.name, updatedAt: Date.now(), song } satisfies StoredProject)
+      await finished(tx)
+    },
+    async remove(id) {
+      const tx = db.transaction(['projects', 'audio'], 'readwrite')
+      const projects = tx.objectStore('projects')
+      const audio = tx.objectStore('audio')
+      projects.delete(id)
+      const rest = (await done(projects.getAll())) as StoredProject[]
+      const keys = (await done(audio.getAllKeys())) as string[]
+      for (const a of unusedAudio(keys, rest)) audio.delete(a)
+      await finished(tx)
+    },
+    async putAudio(id, bytes, type) {
+      const tx = db.transaction('audio', 'readwrite')
+      tx.objectStore('audio').put({ bytes, type } satisfies StoredAudio, id)
+      await finished(tx)
+    },
+    async getAudio(id) {
+      return ((await done(store('audio').get(id))) as StoredAudio | undefined) ?? null
+    },
+    async getLast() {
+      return ((await done(store('meta').get(LAST))) as string | undefined) ?? null
+    },
+    async setLast(id) {
+      const tx = db.transaction('meta', 'readwrite')
+      tx.objectStore('meta').put(id, LAST)
+      await finished(tx)
+    },
+  }
+}
