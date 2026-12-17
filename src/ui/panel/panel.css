@@ -262,3 +262,39 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 .starters{display:flex;align-items:center;gap:12px}
 .starters span{font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.04em;color:var(--dim)}
 .starters .key .cap{min-width:0;height:26px;padding:0 12px;font-size:9px}
+/* EXPORT: a "tape recorder" plate on the left, the bars on tape and the last export on the right */
+.rowC.exportsec{grid-template-columns:440px 1fr;gap:18px}
+.xdeck{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:18px 24px 16px;min-height:0}
+.xdeck .screw.tl{top:7px;left:7px}.xdeck .screw.tr{top:7px;right:7px}
+.xdeck .lab,.xside .lab{display:block;margin-bottom:7px}
+.xsrcs{display:flex;gap:22px;list-style:none}
+.xsrc{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.18em;color:var(--dim)}
+.xsrc.on{color:var(--label)}
+.xread{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 16px}
+.xnone{font:500 13px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--led-on)}
+.xname{display:block}
+.xfield{display:flex;align-items:center}
+.xfield input{flex:1;min-width:0;height:36px;padding:0 12px;border:0;border-radius:0;background:#000;color:#fff;caret-color:var(--led-on);
+  font:500 15px 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;box-shadow:inset 2px 2px 0 #000,inset -2px -2px 0 var(--chassis-hi)}
+.xfield input:focus-visible{outline:2px solid var(--silk);outline-offset:-2px}
+.xext{padding:0 2px 0 12px;font:500 15px 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--dim)}
+.xgo{display:flex;align-items:flex-end;gap:18px}
+.xprog{flex:1;min-width:0}
+.xmeter{display:flex;gap:3px;height:28px;padding:6px 8px}
+.xmeter i{flex:1;background:var(--led-off);box-shadow:inset 1px 1px 0 #000}
+.xmeter i.on{background:var(--led-on);box-shadow:inset 1px 1px 0 #ffb4a6}
+.xside{display:grid;grid-template-rows:1fr auto;gap:14px;min-width:0;min-height:0}
+.xtape{display:flex;flex-direction:column;min-height:0}
+.tape{flex:1;display:grid;grid-template-rows:repeat(4,1fr);gap:6px;padding:8px 12px 8px 8px;min-height:0}
+.trow{display:grid;grid-template-columns:30px 1fr;align-items:center;gap:6px}
+.tnum{font:500 11px 'IBM Plex Mono',monospace;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+.tcells{display:grid;grid-template-columns:repeat(32,1fr);column-gap:3px;height:100%;max-height:26px}
+.tcell{background:#0a0410;box-shadow:inset 1px 1px 0 #000,inset -1px -1px 0 #2a1430}
+.tcell.dim{background:#3b1f44}
+.tcell.on{background:linear-gradient(var(--cap-sel-hi),var(--cap-sel) 45%,var(--cap-sel-lo));box-shadow:inset 1px 1px 0 #8a96ff,inset -1px -1px 0 #0a1050}
+.tcell.b8{box-shadow:-2px 0 0 -0.5px var(--chassis-hi),inset 1px 1px 0 #000,inset -1px -1px 0 #2a1430}
+.xhint,.xlastline,.xerr{margin-top:8px;font:500 11px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:var(--dim)}
+.xlastline{color:var(--label)}.xlastline.dim{color:var(--dim)}
+.xerr{color:var(--led-on)}
+.xdeck>.strip,.xtape>.strip{margin:0 0 4px}
+.xdeck{padding-top:12px}

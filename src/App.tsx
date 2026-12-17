@@ -19,6 +19,9 @@ import { Cartridge } from './ui/panel/Cartridge'
 import { Chassis } from './ui/panel/Chassis'
 import { EmptyWindow } from './ui/panel/EmptyWindow'
 import { ArrangeSection } from './ui/panel/ArrangeSection'
+import { ExportSection, type LastExport } from './ui/panel/ExportSection'
+import { renderWav } from './audio/render'
+import { renderRange } from './model/renderRange'
 import { Header, type View } from './ui/panel/Header'
 import { PictoDefs } from './ui/panel/Picto'
 import { GroovePanel } from './ui/panel/GroovePanel'
@@ -74,10 +77,19 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   // which screen the bottom area shows; not saved, not undoable
   const [view, setView] = useState<View>('steps')
   const [arrangeHelp, setArrangeHelp] = useState<string | null>(null)
+  // EXPORT: the typed file name (null: the project name), the render under way, and how the last one went
+  const [exportName, setExportName] = useState<{ value: string; forName: string; forId: string | null } | null>(null)
+  const [progress, setProgress] = useState<number | null>(null)
+  const [lastExport, setLastExport] = useState<LastExport | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const rendering = useRef<AbortController | null>(null)
   const [playingStep, setPlayingStep] = useState<number | null>(null)
   const zoom = usePanelZoom()
 
   const buffer = song.break ? (buffers.get(breakKey(song.break)) ?? null) : null
+  // what was typed holds until the project is renamed or another one opens
+  const fileName = exportName && exportName.forName === song.name && exportName.forId === projectId ? exportName.value : song.name
+  const range = renderRange(song)
   const samples = useMemo(() => (buffer ? mono(buffer) : null), [buffer])
   // a slice picked before an undo or a re-chop may be gone
   const picked = pickedSlice !== null && pickedSlice < song.slices.length ? pickedSlice : null
@@ -239,7 +251,9 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   function play() {
     if (isPlaying) return
     if (view === 'arrange' && lastPaintedBar(song.arrangement) < 0) return setArrangeHelp('Paint some bars with A, B or C first.')
-    engine.setMode(view === 'arrange' ? 'song' : 'pattern')
+    // on EXPORT, Space plays what RENDER would: the song if anything is arranged, else the pattern
+    const songMode = view === 'arrange' || (view === 'export' && lastPaintedBar(song.arrangement) >= 0)
+    engine.setMode(songMode ? 'song' : 'pattern')
     setFollow(true)
     setIsPlaying(true)
     engine.play().catch(() => setIsPlaying(false)) // audio refused to start
@@ -270,6 +284,12 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   async function switchTo(id: string, opened: Song, written: boolean) {
     stop()
     recover() // a failure belonged to the project being left
+    // a render belongs to the project being left: cancel it, and forget how the last one went
+    rendering.current?.abort()
+    rendering.current = null
+    setProgress(null)
+    setLastExport(null)
+    setExportError(null)
     setPickedSlice(null)
     setSelectedStep(null)
     setViewBar(0)
@@ -328,6 +348,30 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     if (next) await switchTo(rest[0].id, next, true)
     else await switchTo(newProjectId(), createSong(), false)
     setProjects(rest)
+  }
+
+  /** Renders the song as it is now to <file name>.wav; a project switch cancels it, a view switch doesn't. */
+  async function renderExport() {
+    if (!buffer || rendering.current) return
+    const snapshot = song
+    const file = `${safeFileName(fileName, song.name)}.wav`
+    const ctl = new AbortController()
+    rendering.current = ctl
+    setProgress(0)
+    setExportError(null)
+    try {
+      const r = await renderWav(snapshot, buffer, { signal: ctl.signal, onProgress: setProgress })
+      if (ctl.signal.aborted || r.range.kind === 'none') return
+      downloadBlob(new Blob([r.wav], { type: 'audio/wav' }), file)
+      setLastExport({ file, kind: r.range.kind, seconds: r.seconds, bytes: r.wav.byteLength, at: new Date() })
+    } catch (e) {
+      if (!ctl.signal.aborted) setExportError(`Couldn't render: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      if (rendering.current === ctl) {
+        rendering.current = null
+        setProgress(null)
+      }
+    }
   }
 
   async function exportProject(name: string) {
@@ -456,6 +500,17 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
             onViewBar={showBar}
             onPlay={play}
             onStop={stop}
+          />
+        ) : view === 'export' ? (
+          <ExportSection
+            song={song}
+            range={range}
+            fileName={fileName}
+            onFileName={(value) => setExportName({ value, forName: song.name, forId: projectId })}
+            onRender={() => void renderExport()}
+            progress={progress}
+            last={lastExport}
+            error={exportError}
           />
         ) : (
           <ArrangeSection

@@ -5,11 +5,11 @@ const STATUS_WORD: Record<SaveStatus, string> = { saved: 'SAVED', saving: 'SAVIN
 
 const STAGES = ['CHOP+GROOVE', 'BASS', 'PADS', 'VOCALS', 'EFFECTS', 'ARRANGE', 'EXPORT']
 
-/** Nameplate, the project name key (opens PROJECTS) with its save readout, the stage keys (CHOP+GROOVE and ARRANGE work so far) and the model badge. */
-export type View = 'steps' | 'arrange'
+/** Nameplate, the project name key (opens PROJECTS) with its save readout, the stage keys (CHOP+GROOVE, ARRANGE and EXPORT work so far) and the model badge. */
+export type View = 'steps' | 'arrange' | 'export'
 
 /** the stage keys that work so far, and the view each one shows */
-const LIVE: Record<string, View> = { 'CHOP+GROOVE': 'steps', ARRANGE: 'arrange' }
+const LIVE: Record<string, View> = { 'CHOP+GROOVE': 'steps', ARRANGE: 'arrange', EXPORT: 'export' }
 
 export function Header({
   projectName,
