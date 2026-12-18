@@ -9,7 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [0.7.1] - 2026-12-18 — Tidier panel
 
 ### Changed
-- HELP and the JM-01 badge now line up with the stage keys at the top.
+- HELP and the JM-01 badge now line up with the stage keys at the top, and the project name sits centred in its key.
 - The break cartridge sits whole and centred in its slot.
 - CHOP INTO and DRUM line up with their keys, and the DRUM keys no longer spill past the window's edge.
 - In BARS, VARY and UNDO / REDO sit level with the bar keys.

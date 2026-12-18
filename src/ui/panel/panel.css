@@ -50,13 +50,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .kwrap.stage.cur .cap{background:linear-gradient(var(--cap-sel-hi),var(--cap-sel) 40%,var(--cap-sel-lo));box-shadow:inset 2px 2px 0 var(--cap-sel-hi),inset -2px -2px 0 var(--cap-sel-lo),0 4px 0 #0a1050}
 .model .lab{color:#9fb0ff;letter-spacing:.3em}
 .model b{white-space:nowrap;font-size:16px;letter-spacing:.12em;font-weight:400}
-.projkey{padding:3px;background:var(--well);box-shadow:inset 1px 1px 0 #000,1px 1px 0 var(--chassis-hi);max-width:330px}
+.projkey{margin-top:3px;padding:3px;background:var(--well);box-shadow:inset 1px 1px 0 #000,1px 1px 0 var(--chassis-hi);max-width:330px}
 .projkey .cap{display:block;height:26px;line-height:26px;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--label);
+  font:500 12px/26px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--label);
   background:linear-gradient(#4a4452,#2c2732 70%,#1d1a22);box-shadow:inset 2px 2px 0 #5e5868,inset -2px -2px 0 #141118,0 3px 0 #0b090d}
 .projkey:active .cap{transform:translateY(2px);box-shadow:inset 2px 2px 0 #3d3846,0 1px 0 #0b090d}
 .projkey:focus-visible{outline:2px solid var(--silk);outline-offset:2px}
-.savestate{margin-left:-4px;white-space:nowrap;font:500 10px 'IBM Plex Mono',monospace;letter-spacing:.14em;color:var(--dim)}
+.savestate{margin:3px 0 0 -4px;white-space:nowrap;font:500 10px 'IBM Plex Mono',monospace;letter-spacing:.14em;color:var(--dim)}
 .savestate.off{color:var(--led-on)}
 /* PROJECTS: a raised plate over the main area */
 .projshade{position:absolute;inset:0;z-index:20;background:rgba(11,4,16,.6)}
