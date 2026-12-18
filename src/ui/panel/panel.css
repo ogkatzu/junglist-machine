@@ -349,3 +349,27 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 .showmetext{flex:1;font:500 13px/1.5 'IBM Plex Mono',monospace;color:var(--label)}
 .showmenote{display:block;font-size:12px;letter-spacing:.08em;color:var(--silk)}
 .showmestrip .key .cap{font-size:11px;letter-spacing:.14em;min-width:0;height:28px}
+
+/* BASS: note screen (mockup option A) */
+.nscreen{flex:1;display:grid;grid-template-columns:70px 1fr;background:#000;box-shadow:inset 2px 2px 0 #000,inset -2px -2px 0 var(--chassis-hi),0 0 0 3px var(--well);padding:6px 8px 6px 0;min-height:0}
+.nlabels{display:grid;grid-template-rows:repeat(8,1fr);font:500 11px 'IBM Plex Mono',monospace;color:#b8a9c9}
+.nlabels span{display:flex;align-items:center;justify-content:flex-end;padding-right:10px;gap:6px}
+.nlabels span.home{color:var(--led-on)}
+.nlabels em{font:7px 'Michroma',sans-serif;letter-spacing:.12em;font-style:normal}
+.ngrid{position:relative;display:grid;grid-template-columns:repeat(16,1fr);grid-template-rows:repeat(8,1fr);outline:none}
+.ngrid:focus-visible{box-shadow:0 0 0 2px var(--cap-sel-hi)}
+.ngrid .cell{border-left:1px solid #241530;border-top:1px solid #241530;cursor:pointer}
+.ngrid .cell.beat{border-left-color:#4a3158}
+.ngrid .cell.homerow{background:rgba(255,74,46,.06)}
+.ngrid .cell:hover{background:rgba(255,255,255,.06)}
+.ngrid .note{position:absolute;background:var(--led-on);box-shadow:inset 1px 1px 0 #ffb4a6,inset -1px -1px 0 #8c1c0c;display:flex;align-items:center;padding-left:5px;font:500 10px 'IBM Plex Mono',monospace;color:#1a0505;overflow:hidden;white-space:nowrap;text-align:left}
+.ngrid .note.sel{background:var(--cap-sel);box-shadow:inset 1px 1px 0 var(--cap-sel-hi),inset -1px -1px 0 var(--cap-sel-lo),0 0 0 2px #fff;color:#fff;z-index:1}
+.ngrid .note .grip{position:absolute;right:0;top:0;bottom:0;width:8px;cursor:ew-resize;background:linear-gradient(90deg,transparent 3px,rgba(0,0,0,.35) 3px 5px,transparent 5px)}
+.ngrid svg.glides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.ngrid svg.glides line{stroke:#fff;stroke-width:2px}
+.ngrid .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--led-on);opacity:.9;pointer-events:none;z-index:3}
+.stepnums{display:grid;grid-template-columns:70px repeat(16,1fr);font:500 11px 'IBM Plex Mono',monospace;color:var(--dim);padding-right:8px}
+.stepnums span{text-align:left;padding-left:4px}
+.ntools{display:flex;gap:14px;align-items:flex-end}
+.ntools .lab{padding-bottom:12px}
+.ntools .spacer{flex:1}
