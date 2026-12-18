@@ -388,3 +388,20 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 .keybox .small{font:500 11px 'IBM Plex Mono',monospace;color:var(--dim);text-align:center;line-height:1.5}
 .bigword{font:24px 'Michroma',sans-serif;letter-spacing:.16em;color:var(--led-on)}
 .bassseq{min-height:0}
+
+/* ARRANGE: a BREAK row over a BASS row, lane strips at the left */
+.arrbody{flex:1;display:grid;grid-template-columns:128px 1fr;gap:10px;min-height:0}
+.acells{grid-template-rows:14px 9px 30px 24px}
+.aslot{height:auto}
+.aslots.bass .aslot .lamp{display:none}
+.aslots.bass .aslot .cap{font-size:9px}
+.aslots.bass{position:relative}
+.lanes{display:grid;grid-template-rows:1fr 1fr;gap:8px;min-height:0}
+.lanestrip{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;gap:6px 8px;padding:8px;min-height:0}
+.lanestrip.on{box-shadow:inset 1px 1px 0 rgba(255,255,255,.16),inset -1px -1px 0 rgba(0,0,0,.45),0 0 0 1px var(--silk)}
+.lanename{grid-column:1 / -1;display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.16em;text-shadow:1px 1px 0 var(--chassis-lo)}
+.lanename .lamp{width:10px;height:5px}
+.lanekeys{display:flex;flex-direction:column;gap:6px;justify-content:center}
+.lanestrip .fader{min-height:0}
+.lanestrip .fader .ro .led{font-size:16px!important}
+.lanestrip .flab{display:none}

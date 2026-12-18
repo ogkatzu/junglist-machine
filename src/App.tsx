@@ -8,7 +8,7 @@ import { chopEqual, slicesFromOnsets, type BreakInfo, type ChopMode } from './mo
 import { STEPS_PER_BAR, emptyStep } from './model/pattern'
 import { lastPaintedBar } from './model/arrangement'
 import { createSong, type Song } from './model/song'
-import { addBassNote, BASS_ROWS, rowName } from './model/bass'
+import { addBassNote, BASS_ROWS, rowName, type Lane } from './model/bass'
 import type { SongAction } from './state/songReducer'
 import { BassSection } from './ui/panel/BassSection'
 import { BassNotesSection } from './ui/panel/BassNotesSection'
@@ -109,6 +109,8 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const [bassStep, setBassStep] = useState<number | null>(null)
   const [bassSelected, setBassSelected] = useState<number | null>(null)
   const [bassBar, setBassBar] = useState(0)
+  // ARRANGE: the lane PATTERN and BARS act on
+  const [arrangeLane, setArrangeLane] = useState<Lane>('break')
   const zoom = usePanelZoom()
 
   const buffer = song.break ? (buffers.get(breakKey(song.break)) ?? null) : null
@@ -567,9 +569,9 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
           />
         </section>
         )}
-        {view === 'bass' ? (
+        {view === 'bass' || (view === 'arrange' && arrangeLane === 'bass') ? (
           <TransportRow tempo={song.tempo} swing={song.swing} current={song.bass.current} bars={bassPattern.bars} canUndo={canUndo} canRedo={canRedo} dispatch={bassDispatch} vary={false}>
-            <LinePanel current={bassPattern.line ?? null} onPick={(id) => dispatch({ type: 'bassLine', id })} />
+            {view === 'bass' && <LinePanel current={bassPattern.line ?? null} onPick={(id) => dispatch({ type: 'bassLine', id })} />}
           </TransportRow>
         ) : (
           <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} canRedo={canRedo} dispatch={dispatch}>
@@ -626,14 +628,20 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
             arrangement={song.arrangement}
             patterns={song.patterns}
             current={song.current}
+            bassPatterns={song.bass.patterns}
+            bassCurrent={song.bass.current}
+            mix={song.mix}
+            lane={arrangeLane}
+            onLane={setArrangeLane}
+            onMix={(lane, patch) => dispatch({ type: 'setLaneMix', lane, patch })}
             playingBar={playingStep !== null ? Math.floor(playingStep / STEPS_PER_BAR) : null}
             isPlaying={isPlaying}
             help={arrangeHelp}
-            onPaint={(from, to) => {
+            onPaint={(lane, from, to) => {
               setArrangeHelp(null)
-              dispatch({ type: 'paintBars', from, to })
+              dispatch({ type: lane === 'bass' ? 'paintBassBars' : 'paintBars', from, to })
             }}
-            onClear={(from, to) => dispatch({ type: 'clearBars', from, to })}
+            onClear={(lane, from, to) => dispatch({ type: lane === 'bass' ? 'clearBassBars' : 'clearBars', from, to })}
             onSection={(bar, name) => dispatch({ type: 'setSection', bar, name })}
             onLoop={(start, end) => dispatch({ type: 'setLoop', start, end })}
             onToggleLoop={() => dispatch({ type: 'toggleLoop' })}

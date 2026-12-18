@@ -119,6 +119,11 @@ export const AREAS: HelpArea[] = [
   ]),
   area('arrange', 'ARRANGE', onView('arrange', [
     { id: 'arrange-bars', name: 'BARS', keys: [text('128 BARS IN 4 ROWS')], text: 'Light a pattern key, then press or drag along the bars to paint it in. Press or drag over the same pattern to clear it.' },
+    { id: 'arrange-bass', name: 'BASS ROW', keys: [text('THE LOWER ROW OF EACH LINE')], text: 'The bassline, painted on its own under the drums. Press BASS on the left (or a bass bar), light a pattern, then press or drag along it.' },
+    { id: 'lane-pick', name: 'BREAK · BASS', keys: [text('BREAK'), text('BASS')], text: 'Picks which row PATTERN and BARS work on. Pressing a bar on a row picks it too.' },
+    { id: 'lane-mute', name: 'MUTE', keys: [sand('MUTE')], text: "Silences that row, playing and in the WAV. Press again to hear it." },
+    { id: 'lane-solo', name: 'SOLO', keys: [sand('SOLO')], text: 'Plays only the rows with SOLO lit. Light it on BASS to hear the bassline alone.' },
+    { id: 'lane-volume', name: 'VOLUME', keys: [text('VOLUME')], text: 'How loud that row is against the other one, playing and in the WAV.' },
     { id: 'sections', name: 'SECTIONS', keys: [text('INTRO · DROP · BREAKDOWN · OUTRO')], text: 'Press above a bar to label it. Each press moves to the next name, then back to none.' },
     { id: 'loop-row', name: 'LOOP ROW', keys: [text('THE THIN ROW ABOVE THE BARS')], text: 'Drag along it to mark a stretch of bars to loop.' },
     { id: 'loop', name: 'LOOP', keys: [dark('LOOP')], text: 'Turns the marked loop on and off. With it on, START and EXPORT use just those bars.' },
