@@ -8,6 +8,11 @@ import { chopEqual, slicesFromOnsets, type BreakInfo, type ChopMode } from './mo
 import { STEPS_PER_BAR, emptyStep } from './model/pattern'
 import { lastPaintedBar } from './model/arrangement'
 import { createSong, type Song } from './model/song'
+import { addBassNote, BASS_ROWS, rowName } from './model/bass'
+import type { SongAction } from './state/songReducer'
+import { BassSection } from './ui/panel/BassSection'
+import { BassNotesSection } from './ui/panel/BassNotesSection'
+import { LinePanel } from './ui/panel/LinePanel'
 import { useAutosave } from './state/useAutosave'
 import { NAME_MAX } from './state/songReducer'
 import { useSong } from './state/useSong'
@@ -38,6 +43,7 @@ import { WaveWindow } from './ui/panel/Waveform'
 import { downloadBlob, safeFileName } from './ui/download'
 
 const breakKey = (b: BreakInfo) => b.id ?? `${b.name}|${b.durationSec}`
+const SCALE_WORD = { 'natural-minor': 'MINOR', dorian: 'DORIAN', major: 'MAJOR' } as const
 const ERROR_SHOWN_MS = 8000
 
 /** Fits the 1440×900 panel into smaller windows. */
@@ -99,6 +105,10 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const [exportError, setExportError] = useState<string | null>(null)
   const rendering = useRef<AbortController | null>(null)
   const [playingStep, setPlayingStep] = useState<number | null>(null)
+  // BASS: the bass pattern's playing step, the selected note and the bar in view
+  const [bassStep, setBassStep] = useState<number | null>(null)
+  const [bassSelected, setBassSelected] = useState<number | null>(null)
+  const [bassBar, setBassBar] = useState(0)
   const zoom = usePanelZoom()
 
   const buffer = song.break ? (buffers.get(breakKey(song.break)) ?? null) : null
@@ -117,11 +127,29 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     pattern.bars - 1,
   )
   const playingSlice = playingStep !== null ? pattern.steps[playingStep]?.slice : null
+  const bassPattern = song.bass.patterns[song.bass.current]
+  const bassSel = bassSelected !== null && bassSelected < bassPattern.notes.length ? bassSelected : null
+  const bassShownBar = Math.min(isPlaying && bassStep !== null ? Math.floor(bassStep / STEPS_PER_BAR) : bassBar, bassPattern.bars - 1)
+  const rowNames = Array.from({ length: BASS_ROWS }, (_, r) => rowName(song.key, r))
+  /** on the BASS screen, PATTERN and BARS act on the bass lane */
+  const bassDispatch = (a: SongAction) =>
+    a.type === 'setPattern'
+      ? dispatch({ type: 'setBassPattern', id: a.id })
+      : a.type === 'setBars'
+        ? dispatch({ type: 'setBassBars', bars: a.bars })
+        : dispatch(a)
 
   useEffect(() => engine.setTempo(song.tempo), [engine, song.tempo])
   useEffect(() => engine.setSong(song), [engine, song])
   useEffect(() => engine.setBreak(buffer), [engine, buffer])
-  useEffect(() => engine.onStep(setPlayingStep), [engine])
+  useEffect(
+    () =>
+      engine.onStep((i, b) => {
+        setPlayingStep(i)
+        setBassStep(b ?? null)
+      }),
+    [engine],
+  )
   // the song ran out: stop as if STOP was pressed
   useEffect(
     () =>
@@ -247,6 +275,15 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     } else {
       void engine.audition({ ...emptyStep(), slice: i }, slice)
     }
+  }
+
+  /** Places a note, selects it, and hears it when nothing is playing. */
+  function addNote(start: number, row: number) {
+    const next = addBassNote(bassPattern, start, row)
+    if (next === bassPattern) return
+    dispatch({ type: 'addBassNote', start, row })
+    setBassSelected(next.notes.findIndex((n) => n.start === start))
+    if (!isPlaying) void engine.auditionBass(row)
   }
 
   function showBar(b: number) {
@@ -469,6 +506,14 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
       <PictoDefs />
       <Chassis>
         <Header projectName={song.name} saveStatus={saveStatus} onProjects={openPanel} view={view} onView={showView} helpOpen={helpOpen} onHelp={() => (helpOpen ? setHelpOpen(false) : openHelp())} />
+        {view === 'bass' ? (
+          <BassSection
+            sound={song.bass.sound}
+            keyLabel={`${song.key.root} ${SCALE_WORD[song.key.scale]}`}
+            dispatch={dispatch}
+            onHear={() => void engine.auditionBass(bassSel !== null ? bassPattern.notes[bassSel].row : 0)}
+          />
+        ) : (
         <section className="rowA">
           <Cartridge
             breakName={song.break?.name ?? null}
@@ -521,10 +566,37 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
             }}
           />
         </section>
-        <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} canRedo={canRedo} dispatch={dispatch}>
-          <GroovePanel current={pattern.preset ?? null} disabled={song.break === null} onPick={(id) => dispatch({ type: 'groove', id, seed: Date.now() })} />
-        </TransportRow>
-        {view === 'steps' ? (
+        )}
+        {view === 'bass' ? (
+          <TransportRow tempo={song.tempo} swing={song.swing} current={song.bass.current} bars={bassPattern.bars} canUndo={canUndo} canRedo={canRedo} dispatch={bassDispatch} vary={false}>
+            <LinePanel current={bassPattern.line ?? null} onPick={(id) => dispatch({ type: 'bassLine', id })} />
+          </TransportRow>
+        ) : (
+          <TransportRow tempo={song.tempo} swing={song.swing} current={song.current} bars={pattern.bars} canUndo={canUndo} canRedo={canRedo} dispatch={dispatch}>
+            <GroovePanel current={pattern.preset ?? null} disabled={song.break === null} onPick={(id) => dispatch({ type: 'groove', id, seed: Date.now() })} />
+          </TransportRow>
+        )}
+        {view === 'bass' ? (
+          <BassNotesSection
+            pattern={bassPattern}
+            bar={bassShownBar}
+            rowNames={rowNames}
+            playingStep={bassStep}
+            selected={bassSel}
+            isPlaying={isPlaying}
+            onSelect={setBassSelected}
+            onAdd={addNote}
+            onResize={(index, length) => dispatch({ type: 'resizeBassNote', index, length })}
+            onDelete={(index) => {
+              dispatch({ type: 'deleteBassNote', index })
+              setBassSelected(null)
+            }}
+            onToggleSlide={(index) => dispatch({ type: 'toggleBassSlide', index })}
+            onBar={setBassBar}
+            onPlay={play}
+            onStop={stop}
+          />
+        ) : view === 'steps' ? (
           <StepSection
             pattern={pattern}
             slices={song.slices}

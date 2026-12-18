@@ -373,3 +373,18 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 .ntools{display:flex;gap:14px;align-items:flex-end}
 .ntools .lab{padding-bottom:12px}
 .ntools .spacer{flex:1}
+
+/* BASS: top row (mockup option A) */
+.rowA.bass{grid-template-columns:300px 1fr 300px}
+.presets{display:grid;grid-template-columns:1fr;align-content:start;gap:10px;padding:12px;flex:1}
+.presets .kwrap{flex-direction:row;gap:12px;justify-content:flex-start}
+.presets .key .cap{min-width:190px;height:40px;font-size:10px}
+.bfaders{flex:1;display:grid;grid-template-columns:repeat(3,1fr) 120px;gap:14px;padding:12px 14px}
+.bfader{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0}
+.bfader .fader{flex:1;min-height:0}
+.endlab{display:flex;justify-content:space-between;width:120px;font-size:8px;letter-spacing:.12em;color:var(--dim)}
+.keybezel{grid-template-rows:1fr}
+.keybox{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;flex:1}
+.keybox .small{font:500 11px 'IBM Plex Mono',monospace;color:var(--dim);text-align:center;line-height:1.5}
+.bigword{font:24px 'Michroma',sans-serif;letter-spacing:.16em;color:var(--led-on)}
+.bassseq{min-height:0}

@@ -69,9 +69,10 @@ export const AREAS: HelpArea[] = [
     { id: 'project', name: 'PROJECT NAME', keys: [dark('UNTITLED ▾')], text: 'The name of the tune you are working on. Press it to open PROJECTS: start a new one, rename, copy, delete, or save it as a file.' },
     { id: 'save-status', name: 'SAVED', keys: [text('SAVED')], text: 'Your work saves itself in this browser about a second after each change. NOT SAVED means the browser is refusing to keep it.' },
     { id: 'stage-steps', name: 'CHOP+GROOVE', keys: [{ label: 'CHOP+GROOVE', look: 'sel' }], text: 'The main screen: the break, its slices and the step keys where you build a groove.' },
+    { id: 'stage-bass', name: 'BASS', keys: [dark('BASS')], text: 'The bassline: pick a sound, press a LINE to start from, then place notes on the note screen. Every note fits the key.' },
     { id: 'stage-arrange', name: 'ARRANGE', keys: [dark('ARRANGE')], text: 'Swaps the step keys for the whole tune, 128 bars long. Paint patterns A, B and C along it.' },
     { id: 'stage-export', name: 'EXPORT', keys: [dark('EXPORT')], text: 'Swaps in the tape recorder, which turns your tune into a WAV file you can play anywhere.' },
-    { id: 'stage-later', name: 'BASS · PADS · VOCALS · EFFECTS', keys: [dark('BASS'), dark('PADS'), dark('VOCALS'), dark('EFFECTS')], text: 'Coming in a later phase. They stay dark until they work.' },
+    { id: 'stage-later', name: 'PADS · VOCALS · EFFECTS', keys: [dark('PADS'), dark('VOCALS'), dark('EFFECTS')], text: 'Coming in a later phase. They stay dark until they work.' },
     { id: 'help', name: 'HELP', keys: [dark('HELP')], text: 'Opens this guide. The ? key does the same.' },
   ]),
   area('cartridge', 'CARTRIDGE', [
