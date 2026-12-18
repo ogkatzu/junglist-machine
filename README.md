@@ -6,6 +6,8 @@ The panel is styled after a 90s hardware drum machine.
 
 ## Status
 
+**v0.7.1: Tidier panel.** Keys, labels, faders and the cartridge line up cleanly across the panel.
+
 **v0.7.0: Help.** Press **HELP** at the top (or **?**) for a five-step guide and an explanation of every control; **SHOW ME** points at the real key on the panel.
 
 **v0.6.0: Export.** You can load a break, slice it, check or correct which drum each slice is (DRUM keys), start from one of eight groove presets, program and roll steps by hand, and arrange patterns A, B and C into a whole tune, and export it as a WAV. Your work saves itself, and the app reopens your last project. See [CHANGELOG.md](CHANGELOG.md) for what each version added and the [board](https://github.com/users/ogkatzu/projects/1) for what's next.
