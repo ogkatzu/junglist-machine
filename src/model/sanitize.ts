@@ -121,6 +121,8 @@ export function sanitizeSong(raw: unknown): Song | null {
     patterns: { A: patternFrom(patterns.A, slices.length), B: patternFrom(patterns.B, slices.length), C: patternFrom(patterns.C, slices.length) },
     current: oneOf(raw.current, IDS, 'A'),
     arrangement: arrangementFrom(raw.arrangement),
+    bass: d.bass,
+    mix: d.mix,
   }
 }
 
