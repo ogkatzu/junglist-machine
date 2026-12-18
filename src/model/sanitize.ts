@@ -92,7 +92,7 @@ function arrangementFrom(v: unknown): Arrangement {
     l && num(l.start) && num(l.end) && Number.isInteger(l.start) && Number.isInteger(l.end) && l.start >= 0 && l.end <= ARRANGE_BARS && l.end > l.start
       ? { start: l.start, end: l.end, on: l.on === true }
       : null
-  return { slots, sections, loop }
+  return { slots, bass: d.bass, sections, loop }
 }
 
 /**
