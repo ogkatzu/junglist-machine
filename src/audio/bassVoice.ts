@@ -45,8 +45,14 @@ export interface BassVoice {
   play(e: BassEvent, offset: number): void
   /** fades out whatever is sounding from `at` */
   stopAll(at: number): void
-  disconnect(): void
+  /** moves to a new sound and lane level from `at`, smoothly, without cutting a held note */
+  update(sound: BassSound, gain: number, at: number): void
+  /** stops the oscillators at `at` (now when left out) and lets the voice go */
+  disconnect(at?: number): void
 }
+
+/** how quickly a fader or MUTE change settles, in seconds (time constant) */
+const SETTLE = 0.01
 
 type Param = AudioParam & { cancelAndHoldAtTime?: (t: number) => AudioParam }
 
@@ -109,7 +115,7 @@ export function createBassVoice(ctx: BaseAudioContext, out: AudioNode, sound: Ba
   const oscs = [sub, sawA, sawB, drift]
   for (const o of oscs) o.start(0)
 
-  const glide = glideSeconds(sound.glide)
+  let glide = glideSeconds(sound.glide)
   /** the last note's pitch, when its release starts, when it is silent */
   let last = { freq: 0, relStart: -Infinity, relEnd: -Infinity, rel: RELEASE }
   const ampAt = (t: number) => {
@@ -140,7 +146,8 @@ export function createBassVoice(ctx: BaseAudioContext, out: AudioNode, sound: Ba
       } else {
         hold(g, start, ampAt(start))
         g.linearRampToValueAtTime(0, start + DIP)
-        for (const p of [sub.frequency, sawA.frequency, sawB.frequency]) p.cancelScheduledValues(start)
+        // freeze the pitch where it is (a slide before may still be bending), never drop its bend
+        for (const [p, mult] of [[sub.frequency, 1], [sawA.frequency, 2], [sawB.frequency, 2]] as const) hold(p as Param, start, last.freq * mult)
         setPitch(freq, start + DIP)
         g.linearRampToValueAtTime(1, start + DIP + ATTACK)
       }
@@ -156,15 +163,26 @@ export function createBassVoice(ctx: BaseAudioContext, out: AudioNode, sound: Ba
       g.linearRampToValueAtTime(0, at + 0.01)
       last = { ...last, relStart: Math.min(last.relStart, at), relEnd: Math.min(last.relEnd, at + 0.01) }
     },
-    disconnect() {
+    update(next, nextGain, at) {
+      const cutoff = toneToCutoff(next.tone)
+      lp1.frequency.setTargetAtTime(cutoff, at, SETTLE)
+      lp2.frequency.setTargetAtTime(cutoff, at, SETTLE)
+      const m = mixGains(next.mix)
+      subGain.gain.setTargetAtTime(m.sub, at, SETTLE)
+      reeseGain.gain.setTargetAtTime(m.reese * 0.5, at, SETTLE)
+      level.gain.setTargetAtTime(nextGain * LEVEL, at, SETTLE)
+      glide = glideSeconds(next.glide)
+    },
+    disconnect(at) {
       for (const o of oscs) {
         try {
-          o.stop()
+          if (at === undefined) o.stop()
+          else o.stop(at)
         } catch {
           /* already stopped */
         }
       }
-      level.disconnect()
+      if (at === undefined) level.disconnect()
     },
   }
 }

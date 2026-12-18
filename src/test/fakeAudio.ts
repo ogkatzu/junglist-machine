@@ -17,6 +17,7 @@ function fakeParam(log: [string, number, number][]) {
     linearRampToValueAtTime: (v: number, t: number) => void log.push(['ramp', v, t]),
     exponentialRampToValueAtTime: (v: number, t: number) => void log.push(['exp', v, t]),
     cancelScheduledValues: (t: number) => void log.push(['cancel', 0, t]),
+    setTargetAtTime: (v: number, t: number) => void log.push(['target', v, t]),
   }
 }
 
@@ -86,7 +87,7 @@ export class FakeOfflineContext {
   /** every gain node made, in order */
   gains: { gain: { value: number }; log: [string, number, number][] }[] = []
   /** oscillators the bass voice made */
-  oscillators: { type: string; frequency: { value: number; log: [string, number, number][] }; started: boolean }[] = []
+  oscillators: { type: string; frequency: { value: number; log: [string, number, number][] }; started: boolean; stopAt?: number }[] = []
   createOscillator() {
     const freq: [string, number, number][] = []
     const osc = {
@@ -97,7 +98,8 @@ export class FakeOfflineContext {
       connect: (n: unknown) => n,
       disconnect: () => {},
       start: () => void (osc.started = true),
-      stop: () => {},
+      stopAt: undefined as number | undefined,
+      stop: (t?: number) => void (osc.stopAt = t ?? 0),
     }
     this.oscillators.push(osc)
     return osc

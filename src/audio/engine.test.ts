@@ -633,7 +633,7 @@ describe('bass', () => {
     expect(subSets().filter((v) => v === 55)).toHaveLength(2)
   })
 
-  test('a muted bass lane is silent from the next 16th', async () => {
+  test('a muted bass lane is silent from the next 16th, on the same voice', async () => {
     const engine = createToneEngine()
     engine.setSong(bassSong())
     await engine.play()
@@ -641,13 +641,18 @@ describe('bass', () => {
     tick(1)
     const before = raw().oscillators.length
     engine.setSong(applySongAction(bassSong(), { type: 'setLaneMix', lane: 'bass', patch: { mute: true } }))
-    for (let n = 1; n < 17; n++) tick(1 + n * 0.1)
+    tick(1.1)
     expect(raw().oscillators.length).toBe(before)
-    const amp = raw().gains.map((g) => g.log).find((log) => log.some(([fn, v]) => fn === 'ramp' && v === 1))!
-    expect(amp.filter(([fn, v]) => fn === 'ramp' && v === 1)).toHaveLength(1)
+    // the lane level glides to 0 at that 16th
+    expect(raw().gains.some((g) => g.log.some(([fn, v, t]) => fn === 'target' && v === 0 && t === 1.1))).toBe(true)
+    // no new notes while muted
+    const attacks = () => raw().gains.flatMap((g) => g.log).filter(([fn, v]) => fn === 'ramp' && v === 1).length
+    const n = attacks()
+    for (let k = 2; k < 17; k++) tick(1 + k * 0.1)
+    expect(attacks()).toBe(n)
   })
 
-  test('a new sound rebuilds the voice', async () => {
+  test('a new sound changes the running voice: no rebuild, a held note keeps sounding', async () => {
     const engine = createToneEngine()
     engine.setSong(bassSong())
     await engine.play()
@@ -655,8 +660,19 @@ describe('bass', () => {
     tick(1)
     const built = raw().oscillators.length
     engine.setSong(applySongAction(bassSong(), { type: 'bassSound', id: 'deep-sub' }))
-    for (let n = 1; n < 17; n++) tick(1 + n * 0.1)
-    expect(raw().oscillators.length).toBe(built * 2)
+    tick(1.1)
+    expect(raw().oscillators.length).toBe(built)
+    expect(raw().oscillators.every((o) => o.stopAt === undefined)).toBe(true)
+  })
+
+  test('stop fades the bass and stops its oscillators on the audio clock, after the fade', async () => {
+    const engine = createToneEngine()
+    engine.setSong(bassSong())
+    await engine.play()
+    scheduledClick()(11)
+    engine.stop()
+    expect(raw().oscillators.length).toBeGreaterThan(0)
+    expect(raw().oscillators.every((o) => o.stopAt !== undefined && o.stopAt >= 10 + 0.01)).toBe(true)
   })
 
   test('song mode reads the bass row; the song ends after the last bar on either row', async () => {

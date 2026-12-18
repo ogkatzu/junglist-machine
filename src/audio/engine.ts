@@ -82,25 +82,33 @@ export function createToneEngine(): AudioEngine {
   let songBar: number | null = null
   const emit = (index: number | null, bassIndex: number | null = null) => listeners.forEach((cb) => cb(index, bassIndex))
 
-  // the bass: one voice on Tone's own audio context, rebuilt when the sound or the lane level changes
+  // the bass: one voice on Tone's own audio context, built on first use; a new sound or lane level
+  // moves it smoothly, so a held note carries on
   let bassOut: GainNode | null = null
   let bass: { voice: BassVoice; key: string } | null = null
   const bassKey = (s: Song, gain: number) => JSON.stringify([s.bass.sound, gain])
 
-  /** Fades the bass voice out at `at` and lets it go. */
+  /** Fades the bass voice out at `at`, stops it on the audio clock once the fade is done, and lets it go. */
   function retireBass(at: number) {
     if (!bass) return
     const old = bass.voice
     old.stopAll(at)
+    old.disconnect(at + 0.02)
+    // unplug the nodes once they have long gone quiet
+    setTimeout(() => old.disconnect(), 1000)
     bass = null
-    setTimeout(() => old.disconnect(), 100)
   }
 
-  /** The bass voice for this sound and level, built on first use. */
-  function bassVoice(s: Song, gain: number): BassVoice {
+  /** The bass voice, set to this sound and level from `at`. */
+  function bassVoice(s: Song, gain: number, at: number): BassVoice {
     const key = bassKey(s, gain)
-    if (bass && bass.key === key) return bass.voice
-    retireBass(Tone.now())
+    if (bass) {
+      if (bass.key !== key) {
+        bass.voice.update(s.bass.sound, gain, at)
+        bass.key = key
+      }
+      return bass.voice
+    }
     const ctx = Tone.getContext().rawContext as BaseAudioContext
     if (!bassOut) {
       bassOut = ctx.createGain()
@@ -110,12 +118,13 @@ export function createToneEngine(): AudioEngine {
     return bass.voice
   }
 
-  /** Plays bass events that start on this 16th; a lane gone quiet or a new sound lets the old voice go. */
+  /** Plays bass events that start on this 16th through the one voice. */
   function playBass(s: Song, events: BassEvent[], time: number) {
     const gain = laneGain(s, 'bass')
-    if (bass && bass.key !== bassKey(s, gain)) retireBass(time)
+    // a voice already running follows MUTE, SOLO, VOLUME and the sound faders from this 16th
+    if (bass) bassVoice(s, gain, time)
     if (gain === 0) return
-    for (const e of events) bassVoice(s, gain).play(e, time)
+    for (const e of events) bassVoice(s, gain, time).play(e, time)
   }
 
   /** Starts one hit at time and returns its source. */
@@ -353,7 +362,8 @@ export function createToneEngine(): AudioEngine {
         slideFrom: null,
         short: BASS_SOUNDS[s.bass.sound.preset]?.short ?? false,
       }
-      bassVoice(s, s.mix.bass.volume).play(e, Tone.now())
+      const now = Tone.now()
+      bassVoice(s, s.mix.bass.volume, now).play(e, now)
     },
     decode(bytes) {
       return Tone.getContext().decodeAudioData(bytes)
