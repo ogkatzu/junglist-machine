@@ -6,6 +6,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18 — Bass
+
+### Added
+- The **BASS** key at the top now works. It opens the BASS screen, where you write a bassline under your break.
+- SOUND: four bass sounds to start from, DEEP SUB, ROLLING REESE, WARM BUKEM and DARK STAB. Each one is a round low sub with a growling reese on top.
+- BASS VOICE: three faders, MIX (SUB to REESE), TONE (DARK to BRIGHT) and GLIDE (QUICK to SLOW), plus HEAR and RESET.
+- LINE: ROLLER, HALF, OFFBEAT and DRIFT each write a whole bassline in one press. Press UNDO to take it back.
+- The note screen: one row for each note in the key (A minor for now), with HOME on both A rows, and one column per step. Click to add a note, drag its end to hold it longer, click it again to remove it. Only notes in the key are on the screen, so none can sound wrong.
+- SLIDE: the picked note bends in from the note before it. GLIDE sets how slowly.
+- The bass has its own patterns A, B and C and its own 1, 2 or 4 BARS, apart from the drums.
+- ARRANGE: each line of bars has a BASS row under the drums. Paint bass patterns on it the same way you paint the drums.
+- ARRANGE: BREAK and BASS each get MUTE, SOLO and a VOLUME fader. They work while playing and in the WAV.
+- START plays the bass even with no break loaded, and EXPORT renders a song that only has bass.
+- HELP: a BASS step in the guide and an entry for every new control.
+
+### Changed
+- Old projects and `.jungle` files open with an empty bass row and both lanes at the same volume.
+- The drums play a little quieter than before (at the lane's 80% volume), to make room for the bass.
+
 ## [0.7.1] - 2026-12-18 — Tidier panel
 
 ### Changed

@@ -1,6 +1,7 @@
 import type { BreakInfo, ChopMode, Slice } from './breakInfo'
 import { emptyPattern, type Pattern, type PatternId } from './pattern'
 import { emptyArrangement, type Arrangement } from './arrangement'
+import { defaultBass, defaultMix, type Bass, type Lane, type LaneMix } from './bass'
 
 export type NoteName =
   | 'C' | 'C#' | 'D' | 'D#' | 'E' | 'F'
@@ -25,6 +26,10 @@ export interface Song {
   current: PatternId
   /** the song from bar 1: which pattern plays in each bar, section labels, the loop */
   arrangement: Arrangement
+  /** the bass lane: one sound, its own patterns A/B/C */
+  bass: Bass
+  /** per-lane VOLUME, MUTE and SOLO */
+  mix: Record<Lane, LaneMix>
 }
 
 export const TEMPO_MIN = 150
@@ -44,6 +49,8 @@ export function createSong(name = 'Untitled'): Song {
     patterns: { A: emptyPattern(2), B: emptyPattern(2), C: emptyPattern(2) },
     current: 'A',
     arrangement: emptyArrangement(),
+    bass: defaultBass(),
+    mix: defaultMix(),
   }
 }
 

@@ -1,4 +1,4 @@
-import { ARRANGE_BARS, clearBars, emptyArrangement, firstBar, lastPaintedBar, nextBar, nextSection, paintBars, setLoop, setSection, slotStep, toggleLoop } from './arrangement'
+import { ARRANGE_BARS, clearBars, emptyArrangement, firstBar, lastPaintedBar, nextBar, nextSection, paintBars, setLoop, setSection, slotStep, toggleLoop, laneSlots } from './arrangement'
 import { createSong } from './song'
 
 const slots = (a: ReturnType<typeof emptyArrangement>, from: number, to: number) =>
@@ -107,4 +107,35 @@ describe('the playhead moves bar by bar', () => {
 test('a slot plays its bar of the pattern, wrapped to the pattern length', () => {
   expect(slotStep({ pattern: 'A', bar: 3 }, 2, 5)).toBe(21)
   expect(slotStep({ pattern: 'A', bar: 1 }, 4, 0)).toBe(16)
+})
+
+describe('bass row', () => {
+  test('an empty arrangement has a silent bass row', () => {
+    const a = emptyArrangement()
+    expect(a.bass).toHaveLength(128)
+    expect(a.bass.every((s) => s === null)).toBe(true)
+  })
+  test('painting the bass lane leaves the break row alone, and back', () => {
+    const a = paintBars(emptyArrangement(), 0, 0, 'B', 2, 'bass')
+    expect(a.bass[0]).toEqual({ pattern: 'B', bar: 0 })
+    expect(a.slots.every((s) => s === null)).toBe(true)
+    const b = paintBars(a, 4, 4, 'A', 1)
+    expect(b.bass).toBe(a.bass)
+    expect(laneSlots(b, 'break')[4]).toEqual({ pattern: 'A', bar: 0 })
+    expect(laneSlots(b, 'bass')).toBe(b.bass)
+  })
+  test('clearing the bass lane leaves the break row alone', () => {
+    let a = paintBars(emptyArrangement(), 0, 3, 'A', 1)
+    a = paintBars(a, 0, 3, 'A', 1, 'bass')
+    const c = clearBars(a, 0, 3, 'bass')
+    expect(c.bass.every((s) => s === null)).toBe(true)
+    expect(c.slots).toBe(a.slots)
+  })
+  test('the last painted bar reads both rows', () => {
+    const a = paintBars(emptyArrangement(), 9, 9, 'A', 1, 'bass')
+    expect(lastPaintedBar(a)).toBe(9)
+    expect(firstBar(a)).toBe(0)
+    expect(nextBar(a, 8)).toBe(9)
+    expect(nextBar(a, 9)).toBeNull()
+  })
 })

@@ -4,13 +4,23 @@ import { AREAS, BANNED_WORDS, GUIDE, entryById } from './content'
 const all = AREAS.flatMap((a) => a.entries)
 
 describe('help content', () => {
+  test('every bass control has an entry', () => {
+    const ids = ['stage-bass', 'bass-sound', 'bass-mix', 'bass-tone', 'bass-glide', 'bass-hear', 'bass-reset', 'bass-key', 'bass-line', 'note-screen', 'note-slide', 'note-delete', 'lane-mute', 'lane-solo', 'lane-volume', 'lane-pick', 'arrange-bass', 'key-note']
+    for (const id of ids) expect(entryById(id), id).toBeDefined()
+  })
+
+  test('the bass copy says no synth jargon', () => {
+    const bass = AREAS.find((a) => a.id === 'bass')!.entries.map((e) => e.text).join(' ')
+    for (const w of ['cutoff', 'detune', 'oscillator', 'portamento', 'filter', 'resonance']) expect(bass, w).not.toMatch(new RegExp(w, 'i'))
+  })
+
   test('every entry id is unique', () => {
     const ids = all.map((e) => e.id)
     expect(new Set(ids).size).toBe(ids.length)
   })
 
   test('areas are in panel order', () => {
-    expect(AREAS.map((a) => a.id)).toEqual(['header', 'cartridge', 'waveform', 'slice', 'tempo', 'pattern', 'grooves', 'steps', 'arrange', 'export', 'projects', 'keyboard'])
+    expect(AREAS.map((a) => a.id)).toEqual(['header', 'cartridge', 'waveform', 'slice', 'tempo', 'pattern', 'grooves', 'bass', 'steps', 'arrange', 'export', 'projects', 'keyboard'])
   })
 
   test('every entry has text of 1–220 characters with no banned word', () => {
@@ -30,8 +40,9 @@ describe('help content', () => {
     for (const e of all) expect(e.keys.length, e.id).toBeGreaterThan(0)
   })
 
-  test('GUIDE has LOAD, CHOP, GROOVE, ARRANGE, EXPORT and every show id is a real entry outside KEYBOARD', () => {
-    expect(GUIDE.map((s) => s.name)).toEqual(['LOAD', 'CHOP', 'GROOVE', 'ARRANGE', 'EXPORT'])
+  test('GUIDE has LOAD, CHOP, GROOVE, BASS, ARRANGE, EXPORT and every show id is a real entry outside KEYBOARD', () => {
+    expect(GUIDE.map((s) => s.name)).toEqual(['LOAD', 'CHOP', 'GROOVE', 'BASS', 'ARRANGE', 'EXPORT'])
+    expect(GUIDE.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6])
     const keyboard = new Set(AREAS.find((a) => a.id === 'keyboard')!.entries.map((e) => e.id))
     for (const s of GUIDE) {
       expect(s.show.length).toBeGreaterThan(0)
@@ -47,6 +58,7 @@ describe('help content', () => {
     for (const [area, view] of [['arrange', 'arrange'], ['export', 'export'], ['projects', 'projects']] as const)
       for (const e of AREAS.find((a) => a.id === area)!.entries) expect(e.view, e.id).toBe(view)
     for (const id of ['step-keys', 'bar-rows', 'bar-keys']) expect(entryById(id)?.view).toBe('steps')
+    for (const e of AREAS.find((a) => a.id === 'bass')!.entries) expect(e.view, e.id).toBe('bass')
   })
 
   test('KEYBOARD has no SHOW ME', () => {

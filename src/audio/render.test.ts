@@ -154,3 +154,44 @@ test('aborting stops the progress and rejects', async () => {
   await expect(renderWav(amenSong(), breakBuffer(), { makeContext, onProgress, signal: ctl.signal })).rejects.toMatchObject({ name: 'AbortError' })
   expect(onProgress).toHaveBeenCalledTimes(3)
 })
+
+const withBass = (s: ReturnType<typeof createSong>) => ({
+  ...s,
+  bass: { ...s.bass, patterns: { ...s.bass.patterns, A: { bars: 2 as const, notes: [{ start: 0, length: 4, row: 0, slide: false }] } } },
+})
+
+test('a bass-only song (no break) renders the bass', async () => {
+  const s = withBass(createSong())
+  const { made, makeContext } = setup()
+  const r = await renderWav(s, null, { makeContext })
+  expect(r.range.kind).toBe('pattern')
+  expect(r.seconds).toBeGreaterThanOrEqual(2 * 16 * (60 / 170 / 4))
+  expect(made[0].sources).toHaveLength(0)
+  const sub = made[0].oscillators.find((o) => o.type === 'sine')!
+  expect(sub.started).toBe(true)
+  expect(sub.frequency.log.some(([fn, v]) => fn === 'set' && Math.abs(v - 55) < 1e-6)).toBe(true)
+})
+
+test('a break hit is scaled by the break lane volume', async () => {
+  const s = amenSong()
+  const { made, makeContext } = setup()
+  await renderWav(s, breakBuffer(), { makeContext })
+  const plan = planRange(s, renderRange(s))
+  expect(plan[0].hit.gain).toBeCloseTo(0.9 * 0.8, 9)
+  expect(made[0].sources[0].gain[1]).toEqual(['ramp', expect.closeTo(0.72, 9), expect.any(Number)])
+})
+
+test('a muted bass lane builds no bass voice', async () => {
+  const s = applySongAction(withBass(amenSong()), { type: 'setLaneMix', lane: 'bass', patch: { mute: true } })
+  const { made, makeContext } = setup()
+  await renderWav(s, breakBuffer(), { makeContext })
+  expect(made[0].oscillators).toHaveLength(0)
+})
+
+test('bass and break render together', async () => {
+  const s = withBass(amenSong())
+  const { made, makeContext } = setup()
+  await renderWav(s, breakBuffer(), { makeContext })
+  expect(made[0].sources.length).toBeGreaterThan(0)
+  expect(made[0].oscillators.length).toBeGreaterThan(0)
+})

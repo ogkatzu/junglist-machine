@@ -1,6 +1,21 @@
 import { ARRANGE_BARS, emptyArrangement, SECTION_NAMES, type Arrangement, type SectionName, type Slot } from './arrangement'
 import type { BreakInfo, ChopMode, Slice, SliceKind } from './breakInfo'
 import { originalTempo } from './breakInfo'
+import {
+  addBassNote,
+  BASS_ROWS,
+  defaultBass,
+  defaultMix,
+  emptyBassPattern,
+  LANES,
+  resizeBassNote,
+  type Bass,
+  type BassPattern,
+  type BassSoundId,
+  type Lane,
+  type LaneMix,
+  type LineId,
+} from './bass'
 import { emptyStep, STEPS_PER_BAR, type GrooveId, type Pattern, type PatternBars, type PatternId, type Roll, type Step } from './pattern'
 import { clampTempo, createSong, type NoteName, type ScaleName, type Song } from './song'
 
@@ -14,6 +29,8 @@ const PRESETS: GrooveId[] = ['amen', 'two-step', 'half', 'think', 'chop', 'ghost
 const NOTES: NoteName[] = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const SCALES: ScaleName[] = ['natural-minor', 'dorian', 'major']
 const IDS: PatternId[] = ['A', 'B', 'C']
+const SOUND_IDS: BassSoundId[] = ['deep-sub', 'rolling-reese', 'warm-bukem', 'dark-stab']
+const LINES: LineId[] = ['roller', 'half', 'offbeat', 'drift']
 
 type Rec = Record<string, unknown>
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -67,16 +84,71 @@ function patternFrom(v: unknown, sliceCount: number): Pattern {
   return out
 }
 
-function arrangementFrom(v: unknown): Arrangement {
-  const d = emptyArrangement()
+const int = (v: unknown): v is number => num(v) && Number.isInteger(v)
+const unit = (v: unknown, fallback: number) => (num(v) ? Math.round(clamp(v, 0, 1) * 100) / 100 : fallback)
+
+/** Notes are added in start order through the editing rules, so the result is a clean mono line. */
+function bassPatternFrom(v: unknown): BassPattern {
+  if (!isRec(v)) return emptyBassPattern()
+  let p = emptyBassPattern(oneOf(v.bars, BARS, 2))
+  const notes = (Array.isArray(v.notes) ? v.notes : [])
+    .filter((n): n is Rec => isRec(n) && int(n.start) && num(n.length) && num(n.row) && n.row >= 0 && n.row < BASS_ROWS)
+    .sort((x, y) => (x.start as number) - (y.start as number))
+  for (const n of notes) {
+    const start = n.start as number
+    const next = addBassNote(p, start, Math.floor(n.row as number))
+    if (next === p) continue
+    const i = next.notes.findIndex((x) => x.start === start)
+    p = resizeBassNote(next, i, n.length as number)
+    if (n.slide === true) p.notes[i] = { ...p.notes[i], slide: true }
+  }
+  if (LINES.includes(v.line as LineId)) p.line = v.line as LineId
+  return p
+}
+
+function bassFrom(v: unknown): Bass {
+  const d = defaultBass()
   if (!isRec(v)) return d
-  const given = Array.isArray(v.slots) ? v.slots : []
-  const slots = d.slots.map((_, i): Slot | null => {
+  const sound = isRec(v.sound) ? v.sound : {}
+  const patterns = isRec(v.patterns) ? v.patterns : {}
+  return {
+    sound: {
+      preset: oneOf(sound.preset, SOUND_IDS, d.sound.preset),
+      mix: unit(sound.mix, d.sound.mix),
+      tone: unit(sound.tone, d.sound.tone),
+      glide: unit(sound.glide, d.sound.glide),
+    },
+    patterns: { A: bassPatternFrom(patterns.A), B: bassPatternFrom(patterns.B), C: bassPatternFrom(patterns.C) },
+    current: oneOf(v.current, IDS, 'A'),
+  }
+}
+
+function mixFrom(v: unknown): Record<Lane, LaneMix> {
+  const d = defaultMix()
+  if (!isRec(v)) return d
+  for (const lane of LANES) {
+    const m = v[lane]
+    if (!isRec(m)) continue
+    d[lane] = { volume: unit(m.volume, d[lane].volume), mute: m.mute === true, solo: m.solo === true }
+  }
+  return d
+}
+
+function slotsFrom(v: unknown, d: (Slot | null)[]): (Slot | null)[] {
+  const given = Array.isArray(v) ? v : []
+  return d.map((_, i): Slot | null => {
     const s = given[i]
-    return isRec(s) && IDS.includes(s.pattern as PatternId) && num(s.bar) && Number.isInteger(s.bar) && s.bar >= 0 && s.bar < 4
+    return isRec(s) && IDS.includes(s.pattern as PatternId) && int(s.bar) && s.bar >= 0 && s.bar < 4
       ? { pattern: s.pattern as PatternId, bar: s.bar }
       : null
   })
+}
+
+function arrangementFrom(v: unknown): Arrangement {
+  const d = emptyArrangement()
+  if (!isRec(v)) return d
+  const slots = slotsFrom(v.slots, d.slots)
+  const bass = slotsFrom(v.bass, d.bass)
   const seen = new Set<number>()
   const sections = (Array.isArray(v.sections) ? v.sections : [])
     .filter((s): s is { bar: number; name: SectionName } => {
@@ -92,7 +164,7 @@ function arrangementFrom(v: unknown): Arrangement {
     l && num(l.start) && num(l.end) && Number.isInteger(l.start) && Number.isInteger(l.end) && l.start >= 0 && l.end <= ARRANGE_BARS && l.end > l.start
       ? { start: l.start, end: l.end, on: l.on === true }
       : null
-  return { slots, sections, loop }
+  return { slots, bass, sections, loop }
 }
 
 /**
@@ -121,6 +193,8 @@ export function sanitizeSong(raw: unknown): Song | null {
     patterns: { A: patternFrom(patterns.A, slices.length), B: patternFrom(patterns.B, slices.length), C: patternFrom(patterns.C, slices.length) },
     current: oneOf(raw.current, IDS, 'A'),
     arrangement: arrangementFrom(raw.arrangement),
+    bass: bassFrom(raw.bass),
+    mix: mixFrom(raw.mix),
   }
 }
 

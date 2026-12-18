@@ -1,3 +1,4 @@
+import type { Lane } from './bass'
 import { STEPS_PER_BAR, type PatternBars, type PatternId } from './pattern'
 
 /** How many bars the arrangement holds: about 3 minutes at 170 BPM. */
@@ -12,8 +13,10 @@ export interface Slot {
 }
 
 export interface Arrangement {
-  /** ARRANGE_BARS long; null is a silent bar */
+  /** the break row: ARRANGE_BARS long; null is a silent bar */
   slots: (Slot | null)[]
+  /** the bass row, same shape; its slots name bass patterns */
+  bass: (Slot | null)[]
   /** sorted by bar, at most one per bar; a section runs until the next one */
   sections: { bar: number; name: SectionName }[]
   /** bars, end exclusive */
@@ -21,35 +24,51 @@ export interface Arrangement {
 }
 
 export function emptyArrangement(): Arrangement {
-  return { slots: Array.from({ length: ARRANGE_BARS }, () => null), sections: [], loop: null }
+  const row = () => Array.from({ length: ARRANGE_BARS }, (): Slot | null => null)
+  return { slots: row(), bass: row(), sections: [], loop: null }
 }
 
 const clampBar = (bar: number) => Math.min(ARRANGE_BARS - 1, Math.max(0, Math.floor(bar)))
 const sameSlot = (a: Slot | null, b: Slot | null) => a === b || (!!a && !!b && a.pattern === b.pattern && a.bar === b.bar)
 
-/** Writes slots from `from`; returns `a` itself when nothing would change. */
-function writeSlots(a: Arrangement, from: number, next: (Slot | null)[]): Arrangement {
-  if (next.every((s, i) => sameSlot(a.slots[from + i], s))) return a
-  const slots = a.slots.slice()
+const LANE_KEY = { break: 'slots', bass: 'bass' } as const
+
+/** One lane's row of slots: BREAK is `slots`, BASS is `bass`. */
+export function laneSlots(a: Arrangement, lane: Lane): (Slot | null)[] {
+  return a[LANE_KEY[lane]]
+}
+
+/** Writes a lane's slots from `from`; returns `a` itself when nothing would change. */
+function writeSlots(a: Arrangement, from: number, next: (Slot | null)[], lane: Lane): Arrangement {
+  const row = laneSlots(a, lane)
+  if (next.every((s, i) => sameSlot(row[from + i], s))) return a
+  const slots = row.slice()
   next.forEach((s, i) => (slots[from + i] = s))
-  return { ...a, slots }
+  return { ...a, [LANE_KEY[lane]]: slots }
 }
 
 /**
  * Paints from..to (inclusive, either order), rounded up to whole patterns of `bars` and cut at the
  * last bar. The pattern's bars repeat: A1 A2 A1 A2.
  */
-export function paintBars(a: Arrangement, from: number, to: number, pattern: PatternId, bars: PatternBars): Arrangement {
+export function paintBars(
+  a: Arrangement,
+  from: number,
+  to: number,
+  pattern: PatternId,
+  bars: PatternBars,
+  lane: Lane = 'break',
+): Arrangement {
   const lo = clampBar(Math.min(from, to))
   const hi = clampBar(Math.max(from, to))
   const end = Math.min(ARRANGE_BARS, lo + Math.ceil((hi - lo + 1) / bars) * bars)
-  return writeSlots(a, lo, Array.from({ length: end - lo }, (_, i) => ({ pattern, bar: i % bars })))
+  return writeSlots(a, lo, Array.from({ length: end - lo }, (_, i) => ({ pattern, bar: i % bars })), lane)
 }
 
-export function clearBars(a: Arrangement, from: number, to: number): Arrangement {
+export function clearBars(a: Arrangement, from: number, to: number, lane: Lane = 'break'): Arrangement {
   const lo = clampBar(Math.min(from, to))
   const hi = clampBar(Math.max(from, to))
-  return writeSlots(a, lo, Array.from({ length: hi - lo + 1 }, () => null))
+  return writeSlots(a, lo, Array.from({ length: hi - lo + 1 }, () => null), lane)
 }
 
 export function setSection(a: Arrangement, bar: number, name: SectionName | null): Arrangement {
@@ -80,9 +99,9 @@ export function toggleLoop(a: Arrangement): Arrangement {
   return a.loop ? { ...a, loop: { ...a.loop, on: !a.loop.on } } : a
 }
 
-/** Index of the last painted bar, or -1 when nothing is painted. */
+/** Index of the last bar painted on either row, or -1 when nothing is painted. */
 export function lastPaintedBar(a: Arrangement): number {
-  for (let i = a.slots.length - 1; i >= 0; i--) if (a.slots[i]) return i
+  for (let i = ARRANGE_BARS - 1; i >= 0; i--) if (a.slots[i] || a.bass[i]) return i
   return -1
 }
 

@@ -17,7 +17,7 @@ function setup(place: HelpPlace = { tab: 'guide', area: 'header' }) {
 test('opens on the tab in place and shows five guide steps', () => {
   const { dialog } = setup()
   expect(within(dialog).getByRole('button', { name: 'GUIDE' })).toHaveAttribute('aria-pressed', 'true')
-  for (const name of ['LOAD', 'CHOP', 'GROOVE', 'ARRANGE', 'EXPORT']) expect(within(dialog).getByRole('button', { name: `Show me: ${name}` })).toBeInTheDocument()
+  for (const name of ['LOAD', 'CHOP', 'GROOVE', 'BASS', 'ARRANGE', 'EXPORT']) expect(within(dialog).getByRole('button', { name: `Show me: ${name}` })).toBeInTheDocument()
   expect(dialog).toHaveTextContent(/v\d+\.\d+\.\d+/)
 })
 

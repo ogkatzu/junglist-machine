@@ -16,6 +16,7 @@ export function TransportRow({
   canUndo,
   canRedo,
   dispatch,
+  vary = true,
   children,
 }: {
   tempo: number
@@ -25,6 +26,8 @@ export function TransportRow({
   canUndo: boolean
   canRedo: boolean
   dispatch(a: SongAction): void
+  /** VARY re-edits the break pattern: hidden where PATTERN and BARS act on another lane */
+  vary?: boolean
   children?: ReactNode
 }) {
   const pct = Math.round(swing * 100)
@@ -70,7 +73,7 @@ export function TransportRow({
             <Key key={b} under={String(b)} ariaLabel={b === 1 ? '1 bar' : `${b} bars`} lamp={bars === b} pressed={bars === b} onPress={() => dispatch({ type: 'setBars', bars: b })} />
           ))}
           </div>
-          <Key label="VARY" variant="go" help="vary" title="A fresh jungle re-edit of this pattern" onPress={() => dispatch({ type: 'vary', seed: Date.now() })} />
+          {vary && <Key label="VARY" variant="go" help="vary" title="A fresh jungle re-edit of this pattern" onPress={() => dispatch({ type: 'vary', seed: Date.now() })} />}
           <div className="histkeys" data-help="undo-redo">
             <Key label="UNDO" variant="dark" disabled={!canUndo} onPress={() => dispatch({ type: 'undo' })} />
             <Key label="REDO" variant="dark" disabled={!canRedo} onPress={() => dispatch({ type: 'redo' })} />
