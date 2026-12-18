@@ -390,18 +390,23 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 .bassseq{min-height:0}
 
 /* ARRANGE: a BREAK row over a BASS row, lane strips at the left */
-.arrbody{flex:1;display:grid;grid-template-columns:128px 1fr;gap:10px;min-height:0}
-.acells{grid-template-rows:14px 9px 30px 24px}
+.arrbody{flex:1;display:grid;grid-template-columns:176px 1fr;gap:10px;min-height:0}
+.astrip{gap:2px;padding:4px 12px 4px 8px}
+.acells{grid-template-rows:12px 8px 26px 22px;gap:2px}
+.ascell{height:12px}
+.alcell{height:8px}
 .aslot{height:auto}
+.aslot .cap{min-height:0}
 .aslots.bass .aslot .lamp{display:none}
 .aslots.bass .aslot .cap{font-size:9px}
-.aslots.bass{position:relative}
-.lanes{display:grid;grid-template-rows:1fr 1fr;gap:8px;min-height:0}
-.lanestrip{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;gap:6px 8px;padding:8px;min-height:0}
+.lanes{display:grid;grid-template-rows:1fr 1fr;gap:6px;min-height:0}
+.lanestrip{display:grid;grid-template-columns:1fr 56px;grid-template-rows:auto minmax(0,1fr);gap:2px 6px;padding:6px 8px;min-height:0}
 .lanestrip.on{box-shadow:inset 1px 1px 0 rgba(255,255,255,.16),inset -1px -1px 0 rgba(0,0,0,.45),0 0 0 1px var(--silk)}
 .lanename{grid-column:1 / -1;display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.16em;text-shadow:1px 1px 0 var(--chassis-lo)}
 .lanename .lamp{width:10px;height:5px}
-.lanekeys{display:flex;flex-direction:column;gap:6px;justify-content:center}
-.lanestrip .fader{min-height:0}
-.lanestrip .fader .ro .led{font-size:16px!important}
+.lanekeys{display:flex;gap:6px;align-items:center;justify-content:flex-start}
+.lanekeys .key .cap{min-width:36px;height:24px}
+.lanestrip .fader{min-height:0;height:100%;gap:2px}
+.lanestrip .fader .ro{min-width:0}
+.lanestrip .fader .ftrack{width:44px}
 .lanestrip .flab{display:none}

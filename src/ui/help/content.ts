@@ -1,7 +1,7 @@
 /** Every word HELP says. Each entry id is also the `data-help` tag on its control, so SHOW ME can find it and
  *  `coverage.test.tsx` can check that no control is left without help. A new control isn't done until it has one. */
 
-export type HelpView = 'steps' | 'arrange' | 'export' | 'projects'
+export type HelpView = 'steps' | 'bass' | 'arrange' | 'export' | 'projects'
 
 /** How an entry draws its key: a cap in one of the panel's colours, plain label text, or a computer key. */
 export interface KeyLook {
@@ -51,8 +51,9 @@ export const GUIDE: GuideStep[] = [
   { n: 1, name: 'LOAD', text: "Press AMEN 165 on the empty screen, or drop your own drum break on the cartridge. Press START and you'll hear it.", show: ['starters', 'load'] },
   { n: 2, name: 'CHOP', text: 'The break is already cut into slices. Click one on the waveform to hear it. If a snare is called a kick, press the right DRUM key.', show: ['waveform'] },
   { n: 3, name: 'GROOVE', text: 'Pick a groove under GROOVES. Press the lit one again for a fresh take. Click a step, then a slice, to change what it plays.', show: ['grooves'] },
-  { n: 4, name: 'ARRANGE', text: 'Press ARRANGE. Light pattern A and drag along the bars to paint it in. Use B and C for the drop and the breakdown.', show: ['stage-arrange'] },
-  { n: 5, name: 'EXPORT', text: 'Press EXPORT, type a name, press RENDER. The WAV downloads when the meter is full.', show: ['stage-export'] },
+  { n: 4, name: 'BASS', text: 'Press BASS. Pick a SOUND, then press ROLLER under LINE for a bassline. Click the note screen to add notes; every note fits the key.', show: ['bass-line', 'stage-bass'] },
+  { n: 5, name: 'ARRANGE', text: 'Press ARRANGE. Light pattern A and drag along the bars to paint it in. Use B and C for the drop and the breakdown. The lower row of each line is the bass.', show: ['stage-arrange'] },
+  { n: 6, name: 'EXPORT', text: 'Press EXPORT, type a name, press RENDER. The WAV downloads when the meter is full.', show: ['stage-export'] },
 ]
 
 function area(id: string, title: string, entries: HelpEntry[], extra: Partial<HelpArea> = {}): HelpArea {
@@ -110,12 +111,25 @@ export const AREAS: HelpArea[] = [
   area('grooves', 'GROOVES', [
     { id: 'grooves', name: 'GROOVES', keys: [sand('AMEN'), sand('2-STEP'), sand('HALF'), sand('THINK')], text: "Writes a ready-made groove into the lit pattern, built from your break's own drums. Press the lit one again for a fresh take.", absent: NEEDS_BREAK },
   ]),
+  area('bass', 'BASS', onView('bass', [
+    { id: 'bass-sound', name: 'SOUND', keys: [sand('DEEP SUB'), sand('ROLLING REESE'), sand('WARM BUKEM'), sand('DARK STAB')], text: 'Four bass sounds to start from. Each one sets MIX, TONE and GLIDE. DARK STAB also makes every note short and punchy.' },
+    { id: 'bass-mix', name: 'MIX', keys: [text('SUB · REESE')], text: 'Down is a round, clean low hum (sub). Up adds the growling, moving reese on top. Most jungle bass sits in between.' },
+    { id: 'bass-tone', name: 'TONE', keys: [text('DARK · BRIGHT')], text: 'How dark or bright the reese sounds. Low is warm and deep; high is buzzy and cuts through.' },
+    { id: 'bass-glide', name: 'GLIDE', keys: [text('QUICK · SLOW')], text: 'How slowly a SLIDE note bends into its pitch.' },
+    { id: 'bass-hear', name: 'HEAR', keys: [go('HEAR')], text: 'Plays the picked note, or the home note, in the sound you have.' },
+    { id: 'bass-reset', name: 'RESET', keys: [dark('RESET')], text: 'Puts MIX, TONE and GLIDE back to how the lit SOUND has them.' },
+    { id: 'bass-key', name: 'KEY', keys: [text('A MINOR')], text: 'The key the bass is in. The note screen only has notes that fit it, so nothing can sound wrong.' },
+    { id: 'bass-line', name: 'LINE', keys: [sand('ROLLER'), sand('HALF'), sand('OFFBEAT'), sand('DRIFT')], text: 'Writes a whole bassline into the lit bass pattern. ROLLER rolls, HALF holds long notes, OFFBEAT bounces, DRIFT slides slowly.' },
+    { id: 'note-screen', name: 'NOTE SCREEN', keys: [text('THE BLACK SCREEN OF NOTES')], text: 'One row per note, one column per step. Click an empty spot to add a note, a note to pick it, the picked note to remove it. Drag its right end to hold it longer.' },
+    { id: 'note-slide', name: 'SLIDE', keys: [sand('SLIDE')], text: 'Makes the picked note bend in from the note just before it, the way a bass player slides up the neck. S does the same.' },
+    { id: 'note-delete', name: 'DELETE', keys: [dark('DELETE')], text: 'Removes the picked note. The Delete key does the same.' },
+  ])),
   area('steps', 'STEPS', [
-    { id: 'play', name: 'START', keys: [go('START')], text: 'Plays. On CHOP+GROOVE it loops the lit pattern; on ARRANGE it plays the tune from bar 1, or the loop. Space does the same.', view: 'steps' },
+    { id: 'play', name: 'START', keys: [go('START')], text: 'Plays. On CHOP+GROOVE and BASS it loops the lit patterns; on ARRANGE it plays the tune from bar 1, or the loop. Space does the same.', view: 'steps' },
     { id: 'stop', name: 'STOP', keys: [sand('STOP')], text: 'Stops, and cuts every sound at once.', view: 'steps' },
     { id: 'step-keys', name: 'STEP KEYS', keys: [sand('1'), sand('2'), sand('3'), sand('…16')], text: 'One key per sixteenth of a bar. Press one to pick it, then click a slice or press 1–8, Q–I to put a sound on it.', view: 'steps', absent: NEEDS_BREAK },
     { id: 'bar-rows', name: 'BAR ROWS', keys: [text('THE THIN ROWS ABOVE THE STEPS')], text: 'A small map of every bar in the pattern. Press a row to see that bar.', view: 'steps', absent: NEEDS_BREAK },
-    { id: 'bar-keys', name: 'BAR', keys: [sand('1'), sand('2')], text: 'Which bar of the pattern the step keys show.', view: 'steps', absent: NEEDS_BREAK },
+    { id: 'bar-keys', name: 'BAR', keys: [sand('1'), sand('2')], text: 'Which bar of the pattern the step keys (or the note screen) show.', view: 'steps', absent: NEEDS_BREAK },
   ]),
   area('arrange', 'ARRANGE', onView('arrange', [
     { id: 'arrange-bars', name: 'BARS', keys: [text('128 BARS IN 4 ROWS')], text: 'Light a pattern key, then press or drag along the bars to paint it in. Press or drag over the same pattern to clear it.' },
@@ -154,6 +168,7 @@ export const AREAS: HelpArea[] = [
       { id: 'key-arrows', name: 'ARROWS', keys: [kbd('←'), kbd('→')], text: 'Pick the step before or after.' },
       { id: 'key-delete', name: 'DELETE', keys: [kbd('DELETE')], text: 'Clears the picked step.' },
       { id: 'key-m', name: 'M', keys: [kbd('M')], text: 'Mutes or unmutes the picked step.' },
+      { id: 'key-note', name: '← → · DELETE · S', keys: [kbd('←'), kbd('→'), kbd('S')], text: 'On the note screen: pick the note before or after, remove it with Delete, or turn its SLIDE on and off with S.' },
       { id: 'key-pads', name: '1–8 · Q–I', keys: [kbd('1–8'), kbd('Q–I')], text: 'Hear slices 1 to 16, and put that slice on the picked step.' },
       { id: 'key-help', name: '?', keys: [kbd('?')], text: 'Opens and closes HELP.' },
       { id: 'key-esc', name: 'ESC', keys: [kbd('ESC')], text: 'Closes HELP or PROJECTS, or the SHOW ME strip.' },

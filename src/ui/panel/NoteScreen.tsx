@@ -91,7 +91,7 @@ export function NoteScreen({ pattern, bar, rowNames, playingStep, selected, onSe
         <svg className="glides" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {shown.map(({ n, i }) => {
             const prev = pattern.notes[i - 1]
-            if (!n.slide || !prev || prev.start + prev.length !== n.start || n.start < first) return null
+            if (!n.slide || !prev || prev.start + prev.length !== n.start || n.start < first || prev.row === n.row) return null
             const x = (n.start - first) * W
             return (
               <line
