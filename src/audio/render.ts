@@ -1,11 +1,14 @@
 import { renderRange, type RenderRange } from '../model/renderRange'
 import type { Song } from '../model/song'
-import { planRange } from './planner'
+import { laneGain, planBass, planRange } from './planner'
+import { createBassVoice } from './bassVoice'
 import { encodeWav, normalize } from './wav'
 
 export type OfflineFactory = (channels: number, length: number, sampleRate: number) => OfflineAudioContext
 
 const RATE = 44100
+/** a bass note's release, at most */
+const BASS_RELEASE = 0.03
 /** the last hit may ring on past the music this long, at most */
 const MAX_TAIL = 2
 /** same fades as live playback */
@@ -23,24 +26,31 @@ function reversedCopy(ctx: OfflineAudioContext, buffer: AudioBuffer): AudioBuffe
   return out
 }
 
-/** Renders what EXPORT shows (song, loop or pattern) faster than real time to a 44.1 kHz 16-bit stereo WAV. */
+/**
+ * Renders what EXPORT shows (song, loop or pattern) faster than real time to a 44.1 kHz 16-bit stereo WAV:
+ * the break (when one is loaded) and the bass, each at its lane's level.
+ */
 export async function renderWav(
   song: Song,
-  buffer: AudioBuffer,
+  buffer: AudioBuffer | null,
   opts: { onProgress?(segments: number): void; signal?: AbortSignal; makeContext?: OfflineFactory } = {},
 ): Promise<{ wav: ArrayBuffer; range: RenderRange; seconds: number }> {
   const range = renderRange(song)
   if (range.kind === 'none') throw new Error('nothing to render')
   const { signal, onProgress } = opts
   if (signal?.aborted) throw abortError()
-  const plan = planRange(song, range)
-  // each sound runs FADE_OUT past its cut, as it does live
-  const lastEnd = plan.reduce((m, h) => Math.max(m, h.end + FADE_OUT), 0)
+  const plan = buffer ? planRange(song, range) : []
+  const bassPlan = planBass(song, range)
+  // each sound runs FADE_OUT past its cut, as it does live; a bass note its release
+  const lastEnd = Math.max(
+    plan.reduce((m, h) => Math.max(m, h.end + FADE_OUT), 0),
+    bassPlan.reduce((m, e) => Math.max(m, e.end + BASS_RELEASE), 0),
+  )
   const seconds = range.seconds + Math.min(MAX_TAIL, Math.max(0, lastEnd - range.seconds))
   const length = Math.max(1, Math.round(seconds * RATE))
   const ctx = (opts.makeContext ?? ((c, l, r) => new OfflineAudioContext(c, l, r)))(2, length, RATE)
 
-  const backward = plan.some((h) => h.hit.reverse) ? reversedCopy(ctx, buffer) : null
+  const backward = buffer && plan.some((h) => h.hit.reverse) ? reversedCopy(ctx, buffer) : null
   for (const { time, end, hit } of plan) {
     const src = ctx.createBufferSource()
     src.buffer = hit.reverse ? backward : buffer
@@ -55,6 +65,11 @@ export async function renderWav(
     src.connect(g).connect(ctx.destination)
     src.start(time, hit.offset)
     src.stop(cut + FADE_OUT)
+  }
+
+  if (bassPlan.length) {
+    const voice = createBassVoice(ctx, ctx.destination, song.bass.sound, laneGain(song, 'bass'))
+    for (const e of bassPlan) voice.play(e, 0)
   }
 
   // pause the render at even points to move the meter; points too close together share one pause

@@ -46,7 +46,10 @@ const fake = vi.hoisted(() => {
     { fromArray: vi.fn((arr: unknown) => ({ src: arr, reversed: true })) },
   )
   const draw = { schedule: vi.fn((cb: () => void) => cb()), cancel: vi.fn() }
-  return { calls, transport, synth, start, sources, ToneBufferSource, ToneAudioBuffer, draw }
+  const ctx = { raw: null as unknown, decodeAudioData: vi.fn() }
+  const destination = {}
+  const connect = vi.fn()
+  return { calls, transport, synth, start, sources, ToneBufferSource, ToneAudioBuffer, draw, ctx, destination, connect }
 })
 
 vi.mock('tone', () => ({
@@ -57,6 +60,9 @@ vi.mock('tone', () => ({
   ToneAudioBuffer: fake.ToneAudioBuffer,
   getDraw: () => fake.draw,
   now: () => 10,
+  getContext: () => ({ rawContext: fake.ctx.raw, decodeAudioData: fake.ctx.decodeAudioData }),
+  getDestination: () => fake.destination,
+  connect: fake.connect,
 }))
 
 import { createToneEngine } from './engine'
@@ -66,6 +72,8 @@ import { stepDuration } from './hits'
 import { amenSong, arrangedSong } from '../test/songs'
 import { planRange } from './planner'
 import { renderRange } from '../model/renderRange'
+import { createSong, type Song } from '../model/song'
+import { FakeOfflineContext } from '../test/fakeAudio'
 
 function scheduledClick(): (time: number) => void {
   const calls = fake.transport.scheduleRepeat.mock.calls as unknown as [(t: number) => void][]
@@ -84,7 +92,11 @@ beforeEach(() => {
   fake.start.mockClear()
   fake.sources.length = 0
   fake.draw.cancel.mockClear()
+  fake.ctx.raw = new FakeOfflineContext(2, 1, 44100)
+  fake.connect.mockClear()
 })
+
+const raw = () => fake.ctx.raw as FakeOfflineContext
 
 const fakeBuffer = () =>
   ({ duration: 7.03, sampleRate: 44100, numberOfChannels: 1, length: 4, getChannelData: () => new Float32Array([1, 2, 3, 4]) }) as unknown as AudioBuffer
@@ -117,7 +129,8 @@ describe('break sequencer', () => {
     expect(t).toBe(2)
     expect(offset).toBe(0)
     expect(dur).toBeCloseTo(7.03 / 16 / rate)
-    expect(gain).toBeCloseTo(0.9)
+    // the step's volume times the BREAK lane's default 0.8
+    expect(gain).toBeCloseTo(0.9 * 0.8)
     expect(fake.sources[0].playbackRate.value).toBeCloseTo(rate)
   })
 
@@ -553,5 +566,117 @@ describe('song mode', () => {
     tick(0)
     tick(1)
     expect(steps).toEqual([0, 1])
+  })
+})
+
+describe('bass', () => {
+  const bassSong = (base: Song = createSong()): Song => ({
+    ...base,
+    swing: 0,
+    bass: {
+      ...base.bass,
+      patterns: { ...base.bass.patterns, A: { bars: 1, notes: [{ start: 0, length: 4, row: 0, slide: false }, { start: 4, length: 4, row: 4, slide: true }] } },
+    },
+  })
+  const sub = () => raw().oscillators.find((o) => o.type === 'sine')!
+  /** pitches the sub was set to for a new note (not the hold before a slide, which follows a cancel at the same time) */
+  const subSets = () => {
+    const log = sub().frequency.log
+    return log
+      .filter(([fn, , t], i) => fn === 'set' && !(log[i - 1]?.[0] === 'cancel' && log[i - 1][2] === t))
+      .map(([, v]) => Math.round(v * 100) / 100)
+  }
+
+  test('no break but bass notes: START runs the 16th tick, not the click', async () => {
+    const engine = createToneEngine()
+    engine.setSong(bassSong())
+    await engine.play()
+    expect((fake.transport.scheduleRepeat.mock.calls as unknown as unknown[][]).at(-1)?.[1]).toBe('16n')
+  })
+
+  test('no break and no bass: still the click', async () => {
+    const engine = createToneEngine()
+    engine.setSong(createSong())
+    await engine.play()
+    expect((fake.transport.scheduleRepeat.mock.calls as unknown as unknown[][]).at(-1)?.[1]).toBe('4n')
+  })
+
+  test('nothing is built before the first play or audition', () => {
+    const engine = createToneEngine()
+    engine.setSong(bassSong())
+    expect(raw().oscillators).toHaveLength(0)
+    expect(fake.connect).not.toHaveBeenCalled()
+  })
+
+  test('the tick plays bass notes on their step through one voice', async () => {
+    const engine = createToneEngine()
+    engine.setSong(bassSong())
+    await engine.play()
+    const tick = scheduledClick()
+    const step = stepDuration(170)
+    for (let n = 0; n < 8; n++) tick(1 + n * step)
+    expect(subSets()).toContain(55)
+    // the slide note bends rather than sets
+    expect(sub().frequency.log.some(([fn, v]) => fn === 'exp' && Math.abs(v - 82.41) < 0.01)).toBe(true)
+    expect(raw().oscillators.filter((o) => o.type === 'sawtooth')).toHaveLength(2)
+    expect(fake.connect).toHaveBeenCalledTimes(1)
+  })
+
+  test('the bass loops its own pattern length, apart from the break', async () => {
+    const engine = createToneEngine()
+    engine.setBreak(fakeBuffer())
+    engine.setSong(bassSong(amenSong()))
+    await engine.play()
+    const tick = scheduledClick()
+    const step = stepDuration(170)
+    for (let n = 0; n < 17; n++) tick(1 + n * step)
+    expect(subSets().filter((v) => v === 55)).toHaveLength(2)
+  })
+
+  test('a muted bass lane is silent from the next 16th', async () => {
+    const engine = createToneEngine()
+    engine.setSong(bassSong())
+    await engine.play()
+    const tick = scheduledClick()
+    tick(1)
+    const before = raw().oscillators.length
+    engine.setSong(applySongAction(bassSong(), { type: 'setLaneMix', lane: 'bass', patch: { mute: true } }))
+    for (let n = 1; n < 17; n++) tick(1 + n * 0.1)
+    expect(raw().oscillators.length).toBe(before)
+    const amp = raw().gains.map((g) => g.log).find((log) => log.some(([fn, v]) => fn === 'ramp' && v === 1))!
+    expect(amp.filter(([fn, v]) => fn === 'ramp' && v === 1)).toHaveLength(1)
+  })
+
+  test('a new sound rebuilds the voice', async () => {
+    const engine = createToneEngine()
+    engine.setSong(bassSong())
+    await engine.play()
+    const tick = scheduledClick()
+    tick(1)
+    const built = raw().oscillators.length
+    engine.setSong(applySongAction(bassSong(), { type: 'bassSound', id: 'deep-sub' }))
+    for (let n = 1; n < 17; n++) tick(1 + n * 0.1)
+    expect(raw().oscillators.length).toBe(built * 2)
+  })
+
+  test('song mode reads the bass row; the song ends after the last bar on either row', async () => {
+    const engine = createToneEngine()
+    const s = applySongAction(bassSong(), { type: 'paintBassBars', from: 0, to: 0 })
+    engine.setSong(s)
+    engine.setMode('song')
+    const ended = vi.fn()
+    engine.onEnd(ended)
+    await engine.play()
+    const tick = scheduledClick()
+    for (let n = 0; n < 17; n++) tick(1 + n * 0.1)
+    expect(subSets()).toContain(55)
+    expect(ended).toHaveBeenCalledTimes(1)
+  })
+
+  test('auditionBass plays the row now and resolves', async () => {
+    const engine = createToneEngine()
+    engine.setSong(createSong())
+    await expect(engine.auditionBass(2)).resolves.toBeUndefined()
+    expect(subSets()).toContain(65.41)
   })
 })

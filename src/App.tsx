@@ -387,7 +387,8 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
 
   /** Renders the song as it is now to <file name>.wav; a project switch cancels it, a view switch doesn't. */
   async function renderExport() {
-    if (!buffer || rendering.current) return
+    // a loaded break whose audio isn't decoded yet can't render; a bass-only song can
+    if ((song.break && !buffer) || rendering.current) return
     const snapshot = song
     const file = `${safeFileName(fileName, song.name)}.wav`
     const ctl = new AbortController()
