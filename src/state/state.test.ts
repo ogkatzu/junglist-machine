@@ -316,3 +316,86 @@ describe('arrange actions', () => {
     expect(songReducer(on, { type: 'undo' }).present.arrangement.loop!.on).toBe(false)
   })
 })
+
+describe('bass and lane mix actions', () => {
+  const run = (...actions: Parameters<typeof applySongAction>[1][]) => actions.reduce(applySongAction, createSong())
+  const bassA = (s: ReturnType<typeof createSong>) => s.bass.patterns[s.bass.current]
+
+  test('addBassNote, resizeBassNote, toggleBassSlide, deleteBassNote edit the current bass pattern', () => {
+    let s = run({ type: 'addBassNote', start: 4, row: 2 })
+    expect(bassA(s).notes).toEqual([{ start: 4, length: 1, row: 2, slide: false }])
+    s = applySongAction(s, { type: 'resizeBassNote', index: 0, length: 3 })
+    expect(bassA(s).notes[0].length).toBe(3)
+    s = applySongAction(s, { type: 'toggleBassSlide', index: 0 })
+    expect(bassA(s).notes[0].slide).toBe(true)
+    s = applySongAction(s, { type: 'deleteBassNote', index: 0 })
+    expect(bassA(s).notes).toEqual([])
+  })
+
+  test('bass edits never touch the break patterns', () => {
+    const s0 = createSong()
+    const s = applySongAction(s0, { type: 'addBassNote', start: 0, row: 0 })
+    expect(s.patterns).toBe(s0.patterns)
+  })
+
+  test('setBassPattern switches the bass pattern only; the same id is a no-op', () => {
+    const s0 = createSong()
+    const s = applySongAction(s0, { type: 'setBassPattern', id: 'B' })
+    expect(s.bass.current).toBe('B')
+    expect(s.current).toBe('A')
+    const h = initHistory(s0)
+    expect(songReducer(h, { type: 'setBassPattern', id: 'A' })).toBe(h)
+  })
+
+  test('bassLine fills the current bass pattern to its bars', () => {
+    const s = run({ type: 'setBassBars', bars: 4 }, { type: 'bassLine', id: 'roller' })
+    expect(bassA(s).bars).toBe(4)
+    expect(bassA(s).line).toBe('roller')
+    expect(bassA(s).notes.some((n) => n.start >= 48)).toBe(true)
+  })
+
+  test('bassSound loads a preset; setBassSound moves one fader, clamped and rounded', () => {
+    let s = run({ type: 'bassSound', id: 'dark-stab' })
+    expect(s.bass.sound).toEqual({ preset: 'dark-stab', mix: 0.7, tone: 0.15, glide: 0.1 })
+    s = applySongAction(s, { type: 'setBassSound', patch: { tone: 1.7, glide: 0.333 } })
+    expect(s.bass.sound).toEqual({ preset: 'dark-stab', mix: 0.7, tone: 1, glide: 0.33 })
+    expect(applySongAction(s, { type: 'setBassSound', patch: { tone: 1 } })).toBe(s)
+    expect(applySongAction(s, { type: 'bassSound', id: 'dark-stab' }).bass.sound.tone).toBe(0.15)
+  })
+
+  test('paintBassBars and clearBassBars use the bass row and the current bass pattern', () => {
+    let s = run({ type: 'setBassPattern', id: 'C' }, { type: 'setBassBars', bars: 1 }, { type: 'paintBassBars', from: 2, to: 3 })
+    expect(s.arrangement.bass.slice(2, 4)).toEqual([{ pattern: 'C', bar: 0 }, { pattern: 'C', bar: 0 }])
+    expect(s.arrangement.slots.every((x) => x === null)).toBe(true)
+    s = applySongAction(s, { type: 'clearBassBars', from: 2, to: 2 })
+    expect(s.arrangement.bass[2]).toBeNull()
+  })
+
+  test('setLaneMix patches one lane, volume clamped; no change is a no-op', () => {
+    let s = run({ type: 'setLaneMix', lane: 'bass', patch: { mute: true, volume: 3 } })
+    expect(s.mix.bass).toEqual({ volume: 1, mute: true, solo: false })
+    expect(s.mix.break).toEqual(createSong().mix.break)
+    expect(applySongAction(s, { type: 'setLaneMix', lane: 'bass', patch: { mute: true } })).toBe(s)
+    s = applySongAction(s, { type: 'setLaneMix', lane: 'break', patch: { solo: true } })
+    expect(s.mix.break.solo).toBe(true)
+  })
+
+  test('undo after addBassNote restores the empty pattern', () => {
+    let h = initHistory(createSong())
+    h = songReducer(h, { type: 'addBassNote', start: 0, row: 0 })
+    h = songReducer(h, { type: 'undo' })
+    expect(bassA(h.present).notes).toEqual([])
+  })
+
+  test('shrinking bars 4 → 1 and then undo brings every note back', () => {
+    let h = initHistory(createSong())
+    h = songReducer(h, { type: 'setBassBars', bars: 4 })
+    for (const start of [0, 20, 37, 50, 63]) h = songReducer(h, { type: 'addBassNote', start, row: 3 })
+    const before = bassA(h.present)
+    h = songReducer(h, { type: 'setBassBars', bars: 1 })
+    expect(bassA(h.present).notes).toHaveLength(1)
+    h = songReducer(h, { type: 'undo' })
+    expect(bassA(h.present)).toEqual(before)
+    expect(bassA(h.present).notes.map((n) => n.start)).toEqual([0, 20, 37, 50, 63])
+  })
+})
