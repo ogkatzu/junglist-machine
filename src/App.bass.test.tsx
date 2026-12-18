@@ -14,6 +14,7 @@ const fake = vi.hoisted(() => ({
   setSong: vi.fn(),
   render: vi.fn(),
   download: vi.fn(),
+  onStep: null as null | ((i: number | null, b: number | null) => void),
 }))
 
 vi.mock('./audio/engine', () => ({
@@ -26,7 +27,10 @@ vi.mock('./audio/engine', () => ({
     setSong: fake.setSong,
     audition: vi.fn(async () => {}),
     auditionBass: fake.auditionBass,
-    onStep: () => () => {},
+    onStep: (cb: (i: number | null, b: number | null) => void) => {
+      fake.onStep = cb
+      return () => {}
+    },
     decode: fake.decode,
     setMode: fake.setMode,
     onEnd: () => () => {},
@@ -142,4 +146,20 @@ test('a fader commit is one undoable change', async () => {
   expect(lastSong().bass.sound.mix).toBe(0.61)
   await userEvent.click(screen.getByRole('button', { name: 'UNDO' }))
   expect(lastSong().bass.sound.mix).toBe(0.6)
+})
+
+test('while playing the note screen follows the playhead until you press a BAR key', async () => {
+  await onBass()
+  press('4 bars')
+  press('ROLLER')
+  press('Play')
+  act(() => fake.onStep!(4, 20))
+  expect(screen.getByRole('button', { name: 'Bar 2' })).toHaveAttribute('aria-pressed', 'true')
+  press('Bar 4')
+  act(() => fake.onStep!(9, 41))
+  expect(screen.getByRole('button', { name: 'Bar 4' })).toHaveAttribute('aria-pressed', 'true')
+  press('Stop')
+  press('Play')
+  act(() => fake.onStep!(1, 1))
+  expect(screen.getByRole('button', { name: 'Bar 1' })).toHaveAttribute('aria-pressed', 'true')
 })

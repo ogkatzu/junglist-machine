@@ -131,7 +131,8 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   const playingSlice = playingStep !== null ? pattern.steps[playingStep]?.slice : null
   const bassPattern = song.bass.patterns[song.bass.current]
   const bassSel = bassSelected !== null && bassSelected < bassPattern.notes.length ? bassSelected : null
-  const bassShownBar = Math.min(isPlaying && bassStep !== null ? Math.floor(bassStep / STEPS_PER_BAR) : bassBar, bassPattern.bars - 1)
+  // like the step keys: follow the playhead until you pick a bar or a note yourself
+  const bassShownBar = Math.min(follow && isPlaying && bassStep !== null ? Math.floor(bassStep / STEPS_PER_BAR) : bassBar, bassPattern.bars - 1)
   const rowNames = Array.from({ length: BASS_ROWS }, (_, r) => rowName(song.key, r))
   /** on the BASS screen, PATTERN and BARS act on the bass lane */
   const bassDispatch = (a: SongAction) =>
@@ -279,10 +280,17 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     }
   }
 
+  /** Stops the note screen following the playhead, keeping the bar in view. */
+  function holdBassBar(b = bassShownBar) {
+    setFollow(false)
+    setBassBar(b)
+  }
+
   /** Places a note, selects it, and hears it when nothing is playing. */
   function addNote(start: number, row: number) {
     const next = addBassNote(bassPattern, start, row)
     if (next === bassPattern) return
+    holdBassBar()
     dispatch({ type: 'addBassNote', start, row })
     setBassSelected(next.notes.findIndex((n) => n.start === start))
     if (!isPlaying) void engine.auditionBass(row)
@@ -586,7 +594,12 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
             playingStep={bassStep}
             selected={bassSel}
             isPlaying={isPlaying}
-            onSelect={setBassSelected}
+            onSelect={(i) => {
+              // the arrows can pick a note in another bar: show it
+              const n = i !== null ? bassPattern.notes[i] : undefined
+              holdBassBar(n ? Math.floor(n.start / STEPS_PER_BAR) : bassShownBar)
+              setBassSelected(i)
+            }}
             onAdd={addNote}
             onResize={(index, length) => dispatch({ type: 'resizeBassNote', index, length })}
             onDelete={(index) => {
@@ -594,7 +607,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
               setBassSelected(null)
             }}
             onToggleSlide={(index) => dispatch({ type: 'toggleBassSlide', index })}
-            onBar={setBassBar}
+            onBar={holdBassBar}
             onPlay={play}
             onStop={stop}
           />
