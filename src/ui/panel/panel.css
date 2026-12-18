@@ -398,9 +398,9 @@ button.lrow{width:100%;text-align:left;cursor:pointer;font:500 10px 'IBM Plex Mo
 /* ARRANGE: a BREAK row over a BASS row, lane strips at the left */
 .arrbody{flex:1;display:grid;grid-template-columns:176px 1fr;gap:10px;min-height:0}
 .astrip{gap:2px;padding:4px 12px 4px 8px}
-.acells{grid-template-rows:12px 8px 26px 22px;gap:2px}
-.ascell{height:12px}
-.alcell{height:8px}
+.acells{grid-template-rows:11px 7px 24px 20px;gap:2px}
+.ascell{height:11px}
+.alcell{height:7px}
 .aslot{height:auto}
 .aslot .cap{min-height:0}
 .aslots.bass .aslot .lamp{display:none}
