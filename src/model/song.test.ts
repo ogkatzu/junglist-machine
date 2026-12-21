@@ -51,3 +51,13 @@ describe('setTempo', () => {
     expect(s.tempo).toBe(170)
   })
 })
+
+describe('createSong bass', () => {
+  test('starts with an empty bass lane and the default mix', () => {
+    const s = createSong()
+    expect(s.bass.current).toBe('A')
+    for (const id of ['A', 'B', 'C'] as const) expect(s.bass.patterns[id]).toEqual({ bars: 2, notes: [] })
+    expect(s.mix.bass.volume).toBe(0.8)
+    expect(s.mix.break.volume).toBe(0.8)
+  })
+})

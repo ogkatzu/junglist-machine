@@ -1,4 +1,5 @@
 import { chopEqual } from './breakInfo'
+import { defaultBass, defaultMix } from './bass'
 import { emptyPattern, updateStep } from './pattern'
 import { paintBars, setLoop, setSection, toggleLoop } from './arrangement'
 import { audioId, sanitizeSong } from './sanitize'
@@ -90,4 +91,98 @@ test('a broken arrangement is repaired', () => {
   expect(a.loop).toBeNull()
   s.arrangement = 'nope'
   expect(sanitizeSong(s)!.arrangement).toEqual(createSong().arrangement)
+})
+
+describe('bass and lane mix', () => {
+  const v07 = () => {
+    const s = raw(good())
+    delete s.bass
+    delete s.mix
+    delete s.arrangement.bass
+    return s
+  }
+
+  test('a v0.7 save opens with an empty bass lane and the default mix', () => {
+    const out = sanitizeSong(v07())!
+    expect(out.bass).toEqual(defaultBass())
+    expect(out.mix).toEqual(defaultMix())
+    expect(out.arrangement.bass).toHaveLength(128)
+    expect(out.arrangement.bass.every((x) => x === null)).toBe(true)
+    expect(out.arrangement.slots).toEqual(good().arrangement.slots)
+  })
+
+  test('a save from the first v0.8 build (reese presets, MIX and TONE) opens as the 808 sub, keeping GLIDE', () => {
+    const s = raw(good())
+    s.bass = { sound: { preset: 'rolling-reese', mix: 0.6, tone: 0.35, glide: 0.2 }, patterns: {}, current: 'A' }
+    expect(sanitizeSong(s)!.bass.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.2 })
+  })
+
+  test('a song with bass comes back unchanged', () => {
+    const s = good()
+    const withBass: Song = {
+      ...s,
+      bass: {
+        sound: { preset: '808-sub', grit: 0.2, tail: 0.5, glide: 0.4 },
+        patterns: {
+          A: { bars: 2, notes: [{ start: 0, length: 3, row: 0, slide: false }, { start: 3, length: 1, row: 4, slide: true }], line: 'roller' },
+          B: { bars: 1, notes: [] },
+          C: { bars: 4, notes: [{ start: 60, length: 4, row: 7, slide: false }] },
+        },
+        current: 'C',
+      },
+      mix: { break: { volume: 0.5, mute: true, solo: false }, bass: { volume: 1, mute: false, solo: true } },
+      arrangement: paintBars(s.arrangement, 2, 5, 'B', 1, 'bass'),
+    }
+    expect(sanitizeSong(raw(withBass))).toEqual(withBass)
+  })
+
+  test('garbage bass notes are dropped or clamped to a clean mono line', () => {
+    const s = raw(good())
+    s.bass = {
+      sound: { preset: 'wobble', grit: 5, tail: -1, glide: 'x' },
+      patterns: {
+        A: {
+          bars: 1,
+          line: 'dubstep',
+          notes: [
+            { start: 8, length: 4, row: 2, slide: true },
+            { start: 2, length: 0, row: 1, slide: false },
+            { start: -1, length: 2, row: 0, slide: false },
+            { start: 4, length: 2, row: 9, slide: false },
+            { start: 9, length: 2, row: 3, slide: false },
+            { start: 14, length: 9, row: 3.5, slide: 'yes' },
+            'junk',
+          ],
+        },
+        B: 'nope',
+      },
+      current: 'Q',
+    }
+    s.mix = { break: { volume: 3, mute: 'no', solo: true }, bass: null }
+    s.arrangement.bass = [{ pattern: 'Z', bar: 0 }, { pattern: 'A', bar: 0 }]
+    const out = sanitizeSong(s)!
+    expect(out.bass.sound).toEqual({ preset: '808-sub', grit: 1, tail: 0, glide: 0.43 })
+    const a = out.bass.patterns.A
+    expect(a.line).toBeUndefined()
+    expect(a.bars).toBe(1)
+    a.notes.forEach((n, i) => {
+      expect(n.row).toBeGreaterThanOrEqual(0)
+      expect(n.row).toBeLessThanOrEqual(7)
+      expect(Number.isInteger(n.row)).toBe(true)
+      expect(n.length).toBeGreaterThanOrEqual(1)
+      expect(n.start).toBeGreaterThanOrEqual(0)
+      expect(n.start + n.length).toBeLessThanOrEqual(16)
+      expect(typeof n.slide).toBe('boolean')
+      if (i > 0) expect(n.start).toBeGreaterThanOrEqual(a.notes[i - 1].start + a.notes[i - 1].length)
+    })
+    expect(a.notes.map((n) => n.start)).toEqual([2, 8, 9, 14])
+    expect(a.notes[1]).toEqual({ start: 8, length: 1, row: 2, slide: true })
+    expect(a.notes[3].length).toBe(2)
+    expect(out.bass.patterns.B).toEqual({ bars: 2, notes: [] })
+    expect(out.bass.current).toBe('A')
+    expect(out.mix.break).toEqual({ volume: 1, mute: false, solo: true })
+    expect(out.mix.bass).toEqual(defaultMix().bass)
+    expect(out.arrangement.bass[0]).toBeNull()
+    expect(out.arrangement.bass[1]).toEqual({ pattern: 'A', bar: 0 })
+  })
 })

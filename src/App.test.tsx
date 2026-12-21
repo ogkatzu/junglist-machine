@@ -14,6 +14,7 @@ vi.mock('./audio/engine', () => ({
     setBreak: vi.fn(),
     setSong: vi.fn(),
     audition: vi.fn(async () => {}),
+    auditionBass: vi.fn(async () => {}),
     onStep: (cb: (i: number | null) => void) => {
       fake.onStep = cb
       return () => {}

@@ -19,6 +19,7 @@ vi.mock('../../audio/engine', () => ({
     setBreak: vi.fn(),
     setSong: vi.fn(),
     audition: vi.fn(async () => {}),
+    auditionBass: vi.fn(async () => {}),
     onStep: () => () => {},
     decode: fake.decode,
     setMode: vi.fn(),
@@ -63,6 +64,13 @@ async function walkStates(): Promise<{ missing: string[]; ids: Set<string> }> {
   await screen.findByRole('img', { name: /Break waveform/ })
   fireEvent.click(screen.getByRole('button', { name: /^Step 1:/ }))
   look('break loaded')
+  fireEvent.click(screen.getByRole('button', { name: 'BASS' }))
+  look('bass empty')
+  fireEvent.click(screen.getByRole('button', { name: 'ROLLER' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Pattern B' }))
+  fireEvent.click(screen.getByRole('button', { name: '4 bars' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Step 1, A' }))
+  look('bass')
   fireEvent.click(screen.getByRole('button', { name: 'ARRANGE' }))
   look('arrange')
   fireEvent.click(screen.getByRole('button', { name: 'EXPORT' }))

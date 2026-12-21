@@ -15,6 +15,20 @@ import { clampTempo, type Song } from '../model/song'
 import { mulberry32, vary } from '../model/vary'
 import { clearBars, paintBars, setLoop, setSection, toggleLoop, type Arrangement, type SectionName } from '../model/arrangement'
 import { initHistory, push, redo, undo, type History } from './history'
+import {
+  addBassNote,
+  deleteBassNote,
+  resizeBassNote,
+  setBassBars,
+  toggleBassSlide,
+  type BassPattern,
+  type BassSound,
+  type BassSoundId,
+  type Lane,
+  type LaneMix,
+  type LineId,
+} from '../model/bass'
+import { BASS_SOUNDS, linePattern } from '../model/bassPresets'
 import { dealGroove, fillGroove, type GrooveId } from '../model/grooves'
 
 export type SongAction =
@@ -39,6 +53,21 @@ export type SongAction =
   | { type: 'setSection'; bar: number; name: SectionName | null }
   | { type: 'setLoop'; start: number; end: number }
   | { type: 'toggleLoop' }
+  /** bass: notes on the current bass pattern */
+  | { type: 'addBassNote'; start: number; row: number }
+  | { type: 'resizeBassNote'; index: number; length: number }
+  | { type: 'deleteBassNote'; index: number }
+  | { type: 'toggleBassSlide'; index: number }
+  | { type: 'setBassPattern'; id: PatternId }
+  | { type: 'setBassBars'; bars: PatternBars }
+  | { type: 'bassLine'; id: LineId }
+  /** loads the preset's MIX, TONE and GLIDE; also RESET */
+  | { type: 'bassSound'; id: BassSoundId }
+  | { type: 'setBassSound'; patch: Partial<Pick<BassSound, 'grit' | 'tail' | 'glide'>> }
+  /** one press or drag on the BASS row, painting the current bass pattern */
+  | { type: 'paintBassBars'; from: number; to: number }
+  | { type: 'clearBassBars'; from: number; to: number }
+  | { type: 'setLaneMix'; lane: Lane; patch: Partial<LaneMix> }
   /** opens another song: replaces the present and starts undo history afresh */
   | { type: 'reset'; song: Song }
   | { type: 'undo' }
@@ -52,6 +81,21 @@ const withArrangement = (s: Song, arrangement: Arrangement): Song => (arrangemen
 const withCurrent = (s: Song, f: (p: Pattern) => Pattern): Song => {
   const next = f(s.patterns[s.current])
   return next === s.patterns[s.current] ? s : { ...s, patterns: { ...s.patterns, [s.current]: next } }
+}
+
+const withBass = (s: Song, f: (p: BassPattern) => BassPattern): Song => {
+  const cur = s.bass.patterns[s.bass.current]
+  const next = f(cur)
+  return next === cur ? s : { ...s, bass: { ...s.bass, patterns: { ...s.bass.patterns, [s.bass.current]: next } } }
+}
+
+const unit = (v: number | undefined, fallback: number) =>
+  v === undefined || !Number.isFinite(v) ? fallback : Math.round(Math.min(1, Math.max(0, v)) * 100) / 100
+
+const withSound = (s: Song, sound: BassSound): Song => {
+  const o = s.bass.sound
+  const same = o.preset === sound.preset && o.grit === sound.grit && o.tail === sound.tail && o.glide === sound.glide
+  return same ? s : { ...s, bass: { ...s.bass, sound } }
 }
 
 const mapPatterns = (s: Song, f: (p: Pattern) => Pattern): Song => ({
@@ -140,6 +184,48 @@ export function applySongAction(s: Song, a: SongAction): Song {
       return withArrangement(s, setLoop(s.arrangement, a.start, a.end))
     case 'toggleLoop':
       return withArrangement(s, toggleLoop(s.arrangement))
+    case 'addBassNote':
+      return withBass(s, (p) => addBassNote(p, a.start, a.row))
+    case 'resizeBassNote':
+      return withBass(s, (p) => resizeBassNote(p, a.index, a.length))
+    case 'deleteBassNote':
+      return withBass(s, (p) => deleteBassNote(p, a.index))
+    case 'toggleBassSlide':
+      return withBass(s, (p) => toggleBassSlide(p, a.index))
+    case 'setBassPattern':
+      return s.bass.current === a.id ? s : { ...s, bass: { ...s.bass, current: a.id } }
+    case 'setBassBars':
+      return withBass(s, (p) => setBassBars(p, a.bars))
+    case 'bassLine':
+      return withBass(s, (p) => {
+        const next = linePattern(a.id, p.bars)
+        return p.line === a.id && JSON.stringify(p.notes) === JSON.stringify(next.notes) ? p : next
+      })
+    case 'bassSound': {
+      const v = BASS_SOUNDS[a.id]
+      return v ? withSound(s, { preset: a.id, grit: v.grit, tail: v.tail, glide: v.glide }) : s
+    }
+    case 'setBassSound': {
+      const o = s.bass.sound
+      return withSound(s, { ...o, grit: unit(a.patch.grit, o.grit), tail: unit(a.patch.tail, o.tail), glide: unit(a.patch.glide, o.glide) })
+    }
+    case 'paintBassBars': {
+      const id = s.bass.current
+      return withArrangement(s, paintBars(s.arrangement, a.from, a.to, id, s.bass.patterns[id].bars, 'bass'))
+    }
+    case 'clearBassBars':
+      return withArrangement(s, clearBars(s.arrangement, a.from, a.to, 'bass'))
+    case 'setLaneMix': {
+      const o = s.mix[a.lane]
+      if (!o) return s
+      const next: LaneMix = {
+        volume: unit(a.patch.volume, o.volume),
+        mute: a.patch.mute ?? o.mute,
+        solo: a.patch.solo ?? o.solo,
+      }
+      if (next.volume === o.volume && next.mute === o.mute && next.solo === o.solo) return s
+      return { ...s, mix: { ...s.mix, [a.lane]: next } }
+    }
     case 'rename': {
       const name = a.name.trim().slice(0, NAME_MAX)
       return !name || name === s.name ? s : { ...s, name }

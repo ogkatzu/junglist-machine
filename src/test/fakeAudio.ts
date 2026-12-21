@@ -9,6 +9,18 @@ export function fakeAudioBuffer(samples: Float32Array, sampleRate = 44100): Audi
   } as unknown as AudioBuffer
 }
 
+/** An AudioParam that writes its automation to `log`. */
+function fakeParam(log: [string, number, number][]) {
+  return {
+    value: 0,
+    setValueAtTime: (v: number, t: number) => void log.push(['set', v, t]),
+    linearRampToValueAtTime: (v: number, t: number) => void log.push(['ramp', v, t]),
+    exponentialRampToValueAtTime: (v: number, t: number) => void log.push(['exp', v, t]),
+    cancelScheduledValues: (t: number) => void log.push(['cancel', 0, t]),
+    setTargetAtTime: (v: number, t: number) => void log.push(['target', v, t]),
+  }
+}
+
 /** What a fake offline render was asked to play. */
 export interface FakeSource {
   buffer: AudioBuffer | null
@@ -64,14 +76,39 @@ export class FakeOfflineContext {
   createGain() {
     const gain: [string, number, number][] = []
     const node = {
-      gain: {
-        setValueAtTime: (v: number, t: number) => void gain.push(['set', v, t]),
-        linearRampToValueAtTime: (v: number, t: number) => void gain.push(['ramp', v, t]),
-      },
+      gain: fakeParam(gain),
       connect: (n: unknown) => n,
+      disconnect: () => {},
       log: gain,
     }
+    this.gains.push(node)
     return node
+  }
+  /** every gain node made, in order */
+  gains: { gain: { value: number }; log: [string, number, number][] }[] = []
+  /** oscillators the bass voice made */
+  oscillators: { type: string; frequency: { value: number; log: [string, number, number][] }; started: boolean; stopAt?: number }[] = []
+  createOscillator() {
+    const freq: [string, number, number][] = []
+    const osc = {
+      type: 'sine',
+      frequency: { ...fakeParam(freq), log: freq },
+      detune: fakeParam([]),
+      started: false,
+      connect: (n: unknown) => n,
+      disconnect: () => {},
+      start: () => void (osc.started = true),
+      stopAt: undefined as number | undefined,
+      stop: (t?: number) => void (osc.stopAt = t ?? 0),
+    }
+    this.oscillators.push(osc)
+    return osc
+  }
+  createWaveShaper() {
+    return { curve: null as Float32Array | null, oversample: 'none', connect: (n: unknown) => n, disconnect: () => {} }
+  }
+  createBiquadFilter() {
+    return { type: 'lowpass', frequency: fakeParam([]), Q: fakeParam([]), connect: (n: unknown) => n, disconnect: () => {} }
   }
   suspend(time: number): Promise<void> {
     this.suspends.push(time)

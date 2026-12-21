@@ -30,3 +30,6 @@ dist-ssr
 # design: user references never ship; renders are regenerable
 design/refs/
 design/renders/
+
+# bass samples the owner is collecting for #31; never commit until licenses are checked
+samples-inbox/

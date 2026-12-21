@@ -26,6 +26,7 @@ vi.mock('./audio/engine', () => ({
     setBreak: vi.fn(),
     setSong: vi.fn(),
     audition: vi.fn(async () => {}),
+    auditionBass: vi.fn(async () => {}),
     onStep: () => () => {},
     decode: fake.decode,
     setMode: vi.fn((m: string) => {
@@ -136,4 +137,50 @@ test('the arrangement is saved and comes back', async () => {
     const [m] = await store.list()
     expect((await store.load(m.id))!.arrangement.slots[4]).toEqual({ pattern: 'A', bar: 0 })
   }, { timeout: 2500 })
+})
+
+describe('bass lane in ARRANGE', () => {
+  const bassSlot = (bar: number) => screen.getByRole('button', { name: new RegExp(`^Bass bar ${bar}: `) })
+  const paintBass = (bar: number) => {
+    fireEvent.pointerDown(bassSlot(bar))
+    fireEvent.pointerUp(window)
+  }
+
+  test('painting the BASS row leaves the break row empty', async () => {
+    await withBreak()
+    stage('ARRANGE')
+    paintBass(1)
+    expect(bassSlot(1)).toHaveAccessibleName('Bass bar 1: A1')
+    expect(slot(1)).toHaveAccessibleName('Bar 1: empty')
+  })
+
+  test('MUTE on BASS lights; SOLO on BREAK lights', async () => {
+    await withBreak()
+    stage('ARRANGE')
+    fireEvent.click(screen.getByRole('button', { name: 'Mute BASS' }))
+    expect(screen.getByRole('button', { name: 'Mute BASS' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Solo BREAK' }))
+    expect(screen.getByRole('button', { name: 'Solo BREAK' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('START with only bass bars painted plays the song', async () => {
+    await withBreak()
+    stage('ARRANGE')
+    paintBass(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    expect(screen.queryByText(HELP)).not.toBeInTheDocument()
+    expect(fake.calls).toEqual(['mode:song', 'play'])
+  })
+
+  test('with the BASS lane active, PATTERN picks the bass pattern', async () => {
+    await withBreak()
+    stage('ARRANGE')
+    fireEvent.click(screen.getByRole('button', { name: 'BASS lane' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pattern C' }))
+    paintBass(5)
+    expect(bassSlot(5)).toHaveAccessibleName('Bass bar 5: C1')
+    expect(screen.queryByRole('button', { name: 'VARY' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'BREAK lane' }))
+    expect(screen.getByRole('button', { name: 'Pattern A' })).toHaveAttribute('aria-pressed', 'true')
+  })
 })

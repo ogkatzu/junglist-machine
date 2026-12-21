@@ -61,6 +61,7 @@ describe('Header', () => {
     expect(screen.getByRole('heading', { name: 'Junglist Machine' })).toBeInTheDocument()
     expect(screen.getByText('UNTITLED ▾')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'CHOP+GROOVE' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'BASS' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'BASS' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'PADS' })).toBeDisabled()
   })
 })
