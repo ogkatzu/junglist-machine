@@ -111,12 +111,18 @@ describe('bass and lane mix', () => {
     expect(out.arrangement.slots).toEqual(good().arrangement.slots)
   })
 
+  test('a save from the first v0.8 build (reese presets, MIX and TONE) opens as the 808 sub, keeping GLIDE', () => {
+    const s = raw(good())
+    s.bass = { sound: { preset: 'rolling-reese', mix: 0.6, tone: 0.35, glide: 0.2 }, patterns: {}, current: 'A' }
+    expect(sanitizeSong(s)!.bass.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.2 })
+  })
+
   test('a song with bass comes back unchanged', () => {
     const s = good()
     const withBass: Song = {
       ...s,
       bass: {
-        sound: { preset: 'warm-bukem', mix: 0.3, tone: 0.5, glide: 0.4 },
+        sound: { preset: '808-sub', grit: 0.2, tail: 0.5, glide: 0.4 },
         patterns: {
           A: { bars: 2, notes: [{ start: 0, length: 3, row: 0, slide: false }, { start: 3, length: 1, row: 4, slide: true }], line: 'roller' },
           B: { bars: 1, notes: [] },
@@ -133,7 +139,7 @@ describe('bass and lane mix', () => {
   test('garbage bass notes are dropped or clamped to a clean mono line', () => {
     const s = raw(good())
     s.bass = {
-      sound: { preset: 'wobble', mix: 5, tone: -1, glide: 'x' },
+      sound: { preset: 'wobble', grit: 5, tail: -1, glide: 'x' },
       patterns: {
         A: {
           bars: 1,
@@ -155,7 +161,7 @@ describe('bass and lane mix', () => {
     s.mix = { break: { volume: 3, mute: 'no', solo: true }, bass: null }
     s.arrangement.bass = [{ pattern: 'Z', bar: 0 }, { pattern: 'A', bar: 0 }]
     const out = sanitizeSong(s)!
-    expect(out.bass.sound).toEqual({ preset: 'rolling-reese', mix: 1, tone: 0, glide: 0.2 })
+    expect(out.bass.sound).toEqual({ preset: '808-sub', grit: 1, tail: 0, glide: 0.43 })
     const a = out.bass.patterns.A
     expect(a.line).toBeUndefined()
     expect(a.bars).toBe(1)

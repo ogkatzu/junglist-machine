@@ -355,12 +355,12 @@ describe('bass and lane mix actions', () => {
   })
 
   test('bassSound loads a preset; setBassSound moves one fader, clamped and rounded', () => {
-    let s = run({ type: 'bassSound', id: 'dark-stab' })
-    expect(s.bass.sound).toEqual({ preset: 'dark-stab', mix: 0.7, tone: 0.15, glide: 0.1 })
-    s = applySongAction(s, { type: 'setBassSound', patch: { tone: 1.7, glide: 0.333 } })
-    expect(s.bass.sound).toEqual({ preset: 'dark-stab', mix: 0.7, tone: 1, glide: 0.33 })
-    expect(applySongAction(s, { type: 'setBassSound', patch: { tone: 1 } })).toBe(s)
-    expect(applySongAction(s, { type: 'bassSound', id: 'dark-stab' }).bass.sound.tone).toBe(0.15)
+    let s = applySongAction(run({ type: 'setBassSound', patch: { grit: 0.9 } }), { type: 'bassSound', id: '808-sub' })
+    expect(s.bass.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.43 })
+    s = applySongAction(s, { type: 'setBassSound', patch: { tail: 1.7, glide: 0.333 } })
+    expect(s.bass.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 1, glide: 0.33 })
+    expect(applySongAction(s, { type: 'setBassSound', patch: { tail: 1 } })).toBe(s)
+    expect(applySongAction(s, { type: 'bassSound', id: '808-sub' }).bass.sound.tail).toBe(0.41)
   })
 
   test('paintBassBars and clearBassBars use the bass row and the current bass pattern', () => {

@@ -1,7 +1,8 @@
 import { STEPS_PER_BAR, type PatternBars, type PatternId } from './pattern'
 import type { NoteName, ScaleName } from './song'
 
-export type BassSoundId = 'deep-sub' | 'rolling-reese' | 'warm-bukem' | 'dark-stab'
+/** One sound for now (picked by ear in the sound lab, 2026-12-21); more come with bass samples. */
+export type BassSoundId = '808-sub'
 export type LineId = 'roller' | 'half' | 'offbeat' | 'drift'
 
 /** Rows on the note screen: the home note, the next six scale notes, home an octave up. */
@@ -28,10 +29,10 @@ export interface BassPattern {
 
 export interface BassSound {
   preset: BassSoundId
-  /** 0 = all sub, 1 = all reese */
-  mix: number
-  /** 0 = dark, 1 = bright */
-  tone: number
+  /** 0 = clean, 1 = dirty (saturation) */
+  grit: number
+  /** 0 = short, 1 = long (how long a note rings after it ends) */
+  tail: number
   /** 0 = quick, 1 = slow (slide time) */
   glide: number
 }
@@ -67,7 +68,7 @@ export function emptyBassPattern(bars: PatternBars = 2): BassPattern {
 
 export function defaultBass(): Bass {
   return {
-    sound: { preset: 'rolling-reese', mix: 0.6, tone: 0.35, glide: 0.2 },
+    sound: { preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.43 },
     patterns: { A: emptyBassPattern(), B: emptyBassPattern(), C: emptyBassPattern() },
     current: 'A',
   }

@@ -29,7 +29,7 @@ const PRESETS: GrooveId[] = ['amen', 'two-step', 'half', 'think', 'chop', 'ghost
 const NOTES: NoteName[] = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const SCALES: ScaleName[] = ['natural-minor', 'dorian', 'major']
 const IDS: PatternId[] = ['A', 'B', 'C']
-const SOUND_IDS: BassSoundId[] = ['deep-sub', 'rolling-reese', 'warm-bukem', 'dark-stab']
+const SOUND_IDS: BassSoundId[] = ['808-sub']
 const LINES: LineId[] = ['roller', 'half', 'offbeat', 'drift']
 
 type Rec = Record<string, unknown>
@@ -114,8 +114,9 @@ function bassFrom(v: unknown): Bass {
   return {
     sound: {
       preset: oneOf(sound.preset, SOUND_IDS, d.sound.preset),
-      mix: unit(sound.mix, d.sound.mix),
-      tone: unit(sound.tone, d.sound.tone),
+      // the first v0.8 build had reese presets with MIX and TONE: they fall back to the 808's GRIT and TAIL
+      grit: unit(sound.grit, d.sound.grit),
+      tail: unit(sound.tail, d.sound.tail),
       glide: unit(sound.glide, d.sound.glide),
     },
     patterns: { A: bassPatternFrom(patterns.A), B: bassPatternFrom(patterns.B), C: bassPatternFrom(patterns.C) },

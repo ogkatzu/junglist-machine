@@ -109,9 +109,9 @@ describe('setBassBars', () => {
 })
 
 describe('defaults', () => {
-  test('defaultBass: rolling reese, three empty 2-bar patterns, A', () => {
+  test('defaultBass: 808 sub, three empty 2-bar patterns, A', () => {
     const b = defaultBass()
-    expect(b.sound).toEqual({ preset: 'rolling-reese', mix: 0.6, tone: 0.35, glide: 0.2 })
+    expect(b.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.43 })
     expect(b.current).toBe('A')
     for (const id of ['A', 'B', 'C'] as const) expect(b.patterns[id]).toEqual({ bars: 2, notes: [] })
   })

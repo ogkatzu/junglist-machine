@@ -76,12 +76,15 @@ test('ROLLER writes a bassline; UNDO takes it away', async () => {
   expect(notes()).toHaveLength(0)
 })
 
-test('a SOUND preset lights and loads its sound', async () => {
+test('the one SOUND, 808 SUB, is lit, and pressing it puts the faders back', async () => {
   await onBass()
-  press('DEEP SUB')
-  expect(screen.getByRole('button', { name: 'DEEP SUB' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getByRole('button', { name: 'ROLLING REESE' })).toHaveAttribute('aria-pressed', 'false')
-  expect(lastSong().bass.sound.preset).toBe('deep-sub')
+  expect(screen.getByRole('button', { name: '808 SUB' })).toHaveAttribute('aria-pressed', 'true')
+  const grit = screen.getByRole('slider', { name: 'GRIT' })
+  fireEvent.keyDown(grit, { key: 'ArrowUp' })
+  fireEvent.keyUp(grit, { key: 'ArrowUp' })
+  expect(lastSong().bass.sound.grit).toBe(0.32)
+  press('808 SUB')
+  expect(lastSong().bass.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.43 })
 })
 
 test('PATTERN B on the BASS screen picks the bass pattern, not the break pattern', async () => {
@@ -140,12 +143,12 @@ test('a bass-only song exports', async () => {
 
 test('a fader commit is one undoable change', async () => {
   await onBass()
-  const mix = screen.getByRole('slider', { name: 'MIX' })
-  fireEvent.keyDown(mix, { key: 'ArrowUp' })
-  fireEvent.keyUp(mix, { key: 'ArrowUp' })
-  expect(lastSong().bass.sound.mix).toBe(0.61)
+  const tail = screen.getByRole('slider', { name: 'TAIL' })
+  fireEvent.keyDown(tail, { key: 'ArrowUp' })
+  fireEvent.keyUp(tail, { key: 'ArrowUp' })
+  expect(lastSong().bass.sound.tail).toBe(0.42)
   await userEvent.click(screen.getByRole('button', { name: 'UNDO' }))
-  expect(lastSong().bass.sound.mix).toBe(0.6)
+  expect(lastSong().bass.sound.tail).toBe(0.41)
 })
 
 test('while playing the note screen follows the playhead until you press a BAR key', async () => {

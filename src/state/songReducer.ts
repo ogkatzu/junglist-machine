@@ -63,7 +63,7 @@ export type SongAction =
   | { type: 'bassLine'; id: LineId }
   /** loads the preset's MIX, TONE and GLIDE; also RESET */
   | { type: 'bassSound'; id: BassSoundId }
-  | { type: 'setBassSound'; patch: Partial<Pick<BassSound, 'mix' | 'tone' | 'glide'>> }
+  | { type: 'setBassSound'; patch: Partial<Pick<BassSound, 'grit' | 'tail' | 'glide'>> }
   /** one press or drag on the BASS row, painting the current bass pattern */
   | { type: 'paintBassBars'; from: number; to: number }
   | { type: 'clearBassBars'; from: number; to: number }
@@ -94,7 +94,7 @@ const unit = (v: number | undefined, fallback: number) =>
 
 const withSound = (s: Song, sound: BassSound): Song => {
   const o = s.bass.sound
-  const same = o.preset === sound.preset && o.mix === sound.mix && o.tone === sound.tone && o.glide === sound.glide
+  const same = o.preset === sound.preset && o.grit === sound.grit && o.tail === sound.tail && o.glide === sound.glide
   return same ? s : { ...s, bass: { ...s.bass, sound } }
 }
 
@@ -203,11 +203,11 @@ export function applySongAction(s: Song, a: SongAction): Song {
       })
     case 'bassSound': {
       const v = BASS_SOUNDS[a.id]
-      return v ? withSound(s, { preset: a.id, mix: v.mix, tone: v.tone, glide: v.glide }) : s
+      return v ? withSound(s, { preset: a.id, grit: v.grit, tail: v.tail, glide: v.glide }) : s
     }
     case 'setBassSound': {
       const o = s.bass.sound
-      return withSound(s, { ...o, mix: unit(a.patch.mix, o.mix), tone: unit(a.patch.tone, o.tone), glide: unit(a.patch.glide, o.glide) })
+      return withSound(s, { ...o, grit: unit(a.patch.grit, o.grit), tail: unit(a.patch.tail, o.tail), glide: unit(a.patch.glide, o.glide) })
     }
     case 'paintBassBars': {
       const id = s.bass.current

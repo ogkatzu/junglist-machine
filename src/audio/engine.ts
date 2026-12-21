@@ -8,7 +8,6 @@ import { isAccent } from './metronome'
 import { bassAtSongStep, bassAtStep, laneGain, songStep, stepSound, type BassEvent } from './planner'
 import { createBassVoice, type BassVoice } from './bassVoice'
 import { rowToMidi } from '../model/bass'
-import { BASS_SOUNDS } from '../model/bassPresets'
 
 export interface AudioEngine {
   /** Unlocks audio, starts from bar 1. No-op if already playing. */
@@ -360,7 +359,6 @@ export function createToneEngine(): AudioEngine {
         end: stepDuration(s.tempo) * 4,
         midi: rowToMidi(s.key, row),
         slideFrom: null,
-        short: BASS_SOUNDS[s.bass.sound.preset]?.short ?? false,
       }
       const now = Tone.now()
       bassVoice(s, s.mix.bass.volume, now).play(e, now)

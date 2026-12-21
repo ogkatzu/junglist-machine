@@ -127,7 +127,7 @@ describe('bass planning', () => {
   test('planBass: one note in a pattern range', () => {
     const s = bassSong([note(0, 4)])
     const r = renderRange(s)
-    expect(planBass(s, r)).toEqual([{ time: 0, end: expect.closeTo(4 * 60 / 170 / 4, 9), midi: 33, slideFrom: null, short: false }])
+    expect(planBass(s, r)).toEqual([{ time: 0, end: expect.closeTo(4 * 60 / 170 / 4, 9), midi: 33, slideFrom: null }])
   })
 
   test('swing pushes an off-beat note late; its end stays on the grid', () => {
@@ -135,11 +135,6 @@ describe('bass planning', () => {
     const [e] = planBass(s, renderRange(s))
     expect(e.time).toBeCloseTo(step + 0.2 * step * 0.5, 9)
     expect(e.end).toBeCloseTo(3 * step, 9)
-  })
-
-  test('a DARK STAB sound marks notes short', () => {
-    const s = applySongAction(bassSong([note(0, 4)]), { type: 'bassSound', id: 'dark-stab' })
-    expect(planBass(s, renderRange(s))[0].short).toBe(true)
   })
 
   test('slide glides from a note that ends where it starts; not after a rest', () => {
@@ -163,7 +158,7 @@ describe('bass planning', () => {
     const s = bassSong([note(0, 4, 0, true), note(12, 4, 4)], 1)
     const p = s.bass.patterns.A
     expect(bassAtStep(s, p, 1)).toEqual([])
-    expect(bassAtStep(s, p, 12)).toEqual([{ time: 0, end: expect.closeTo(4 * step, 9), midi: 40, slideFrom: null, short: false }])
+    expect(bassAtStep(s, p, 12)).toEqual([{ time: 0, end: expect.closeTo(4 * step, 9), midi: 40, slideFrom: null }])
     expect(bassAtStep(s, p, 0)[0].slideFrom).toBe(40)
   })
 

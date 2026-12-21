@@ -19,9 +19,9 @@ function VoiceFader({ help, label, value, low, high, onCommit }: { help: string;
   )
 }
 
-/** The BASS screen's top row: SOUND presets, the BASS VOICE faders, and the KEY readout. */
+/** The BASS screen's top row: SOUND, the BASS VOICE faders (GRIT, TAIL, GLIDE), and the KEY readout. */
 export function BassSection({ sound, keyLabel, dispatch, onHear }: { sound: BassSound; keyLabel: string; dispatch(a: SongAction): void; onHear(): void }) {
-  const set = (patch: Partial<Pick<BassSound, 'mix' | 'tone' | 'glide'>>) => dispatch({ type: 'setBassSound', patch })
+  const set = (patch: Partial<Pick<BassSound, 'grit' | 'tail' | 'glide'>>) => dispatch({ type: 'setBassSound', patch })
   return (
     <section className="rowA bass">
       <div className="cart plate">
@@ -42,8 +42,8 @@ export function BassSection({ sound, keyLabel, dispatch, onHear }: { sound: Bass
       <div className="slice plate">
         <div className="strip">BASS VOICE</div>
         <div className="faders recess bfaders">
-          <VoiceFader help="bass-mix" label="MIX" value={sound.mix} low="SUB" high="REESE" onCommit={(v) => set({ mix: v / 100 })} />
-          <VoiceFader help="bass-tone" label="TONE" value={sound.tone} low="DARK" high="BRIGHT" onCommit={(v) => set({ tone: v / 100 })} />
+          <VoiceFader help="bass-grit" label="GRIT" value={sound.grit} low="CLEAN" high="DIRTY" onCommit={(v) => set({ grit: v / 100 })} />
+          <VoiceFader help="bass-tail" label="TAIL" value={sound.tail} low="SHORT" high="LONG" onCommit={(v) => set({ tail: v / 100 })} />
           <VoiceFader help="bass-glide" label="GLIDE" value={sound.glide} low="QUICK" high="SLOW" onCommit={(v) => set({ glide: v / 100 })} />
           <div className="sidekeys">
             <Key help="bass-hear" label="HEAR" variant="go" onPress={onHear} />

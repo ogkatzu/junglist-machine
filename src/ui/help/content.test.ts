@@ -5,7 +5,7 @@ const all = AREAS.flatMap((a) => a.entries)
 
 describe('help content', () => {
   test('every bass control has an entry', () => {
-    const ids = ['stage-bass', 'bass-sound', 'bass-mix', 'bass-tone', 'bass-glide', 'bass-hear', 'bass-reset', 'bass-key', 'bass-line', 'note-screen', 'note-slide', 'note-delete', 'lane-mute', 'lane-solo', 'lane-volume', 'lane-pick', 'arrange-bass', 'key-note']
+    const ids = ['stage-bass', 'bass-sound', 'bass-grit', 'bass-tail', 'bass-glide', 'bass-hear', 'bass-reset', 'bass-key', 'bass-line', 'note-screen', 'note-slide', 'note-delete', 'lane-mute', 'lane-solo', 'lane-volume', 'lane-pick', 'arrange-bass', 'key-note']
     for (const id of ids) expect(entryById(id), id).toBeDefined()
   })
 

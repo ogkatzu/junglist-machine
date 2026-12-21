@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { createBassVoice, glideSeconds, mixGains, toneToCutoff } from './bassVoice'
+import { createBassVoice, glideSeconds, gritDrive, tailSeconds } from './bassVoice'
 import type { BassEvent } from './planner'
 
 type Call = { fn: string; value: number; time: number }
@@ -28,56 +28,57 @@ class FakeOsc extends FakeNode {
   stop(t?: number) { this.stopped = true; this.stopAt = t }
 }
 class FakeGain extends FakeNode { gain = new FakeParam() }
-class FakeFilter extends FakeNode { type = 'lowpass'; frequency = new FakeParam(); Q = new FakeParam() }
+class FakeShaper extends FakeNode { curve: Float32Array | null = null; oversample = 'none' }
 
 function fakeCtx() {
-  const made = { osc: [] as FakeOsc[], gain: [] as FakeGain[], filter: [] as FakeFilter[] }
+  const made = { osc: [] as FakeOsc[], gain: [] as FakeGain[], shaper: [] as FakeShaper[] }
   const ctx = {
     currentTime: 0,
     destination: new FakeNode(),
     createOscillator: () => { const o = new FakeOsc(); made.osc.push(o); return o },
     createGain: () => { const g = new FakeGain(); made.gain.push(g); return g },
-    createBiquadFilter: () => { const f = new FakeFilter(); made.filter.push(f); return f },
+    createWaveShaper: () => { const w = new FakeShaper(); made.shaper.push(w); return w },
   }
   return { ctx: ctx as unknown as BaseAudioContext, made }
 }
 
-const sound = { preset: 'rolling-reese' as const, mix: 0.6, tone: 0.35, glide: 0.2 }
-const ev = (time: number, end: number, midi: number, slideFrom: number | null = null): BassEvent => ({ time, end, midi, slideFrom, short: false })
+const sound = { preset: '808-sub' as const, grit: 0.31, tail: 0.41, glide: 0.2 }
+const ev = (time: number, end: number, midi: number, slideFrom: number | null = null): BassEvent => ({ time, end, midi, slideFrom })
 /** the amp is the gain whose first scheduled call sets the attack */
 const ampOf = (made: ReturnType<typeof fakeCtx>['made']) => made.gain.find((g) => g.gain.calls.some((c) => c.fn === 'linear' && c.value === 1))!
 
 describe('mappings', () => {
-  test('toneToCutoff: 150 Hz to 2 kHz, exponential', () => {
-    expect(toneToCutoff(0)).toBeCloseTo(150, 6)
-    expect(toneToCutoff(1)).toBeCloseTo(2000, 6)
-    expect(toneToCutoff(0.5)).toBeCloseTo(Math.sqrt(150 * 2000), 6)
+  test('gritDrive: clean to a hard drive of 8', () => {
+    expect(gritDrive(0)).toBe(0)
+    expect(gritDrive(0.31)).toBeCloseTo(2.48, 9)
+    expect(gritDrive(1)).toBe(8)
+  })
+  test('tailSeconds: 10 ms to 600 ms, linear', () => {
+    expect(tailSeconds(0)).toBeCloseTo(0.01, 9)
+    expect(tailSeconds(0.41)).toBeCloseTo(0.2519, 9)
+    expect(tailSeconds(1)).toBeCloseTo(0.6, 9)
   })
   test('glideSeconds: 20 ms to 250 ms, linear', () => {
     expect(glideSeconds(0)).toBeCloseTo(0.02, 9)
     expect(glideSeconds(0.5)).toBeCloseTo(0.135, 9)
     expect(glideSeconds(1)).toBeCloseTo(0.25, 9)
   })
-  test('mixGains: equal power', () => {
-    expect(mixGains(0)).toEqual({ sub: 1, reese: expect.closeTo(0, 9) })
-    expect(mixGains(0.5).sub).toBeCloseTo(Math.SQRT1_2, 4)
-    expect(mixGains(0.5).reese).toBeCloseTo(Math.SQRT1_2, 4)
-    expect(mixGains(1)).toEqual({ sub: expect.closeTo(0, 9), reese: 1 })
-  })
 })
 
 describe('createBassVoice', () => {
-  test('builds a sine and two saws, started once, through two low-passes', () => {
+  test('builds one sine, started once, through an oversampled saturation curve', () => {
     const { ctx, made } = fakeCtx()
     createBassVoice(ctx, ctx.destination, sound, 0.8)
-    const types = made.osc.map((o) => o.type)
-    expect(types.filter((t) => t === 'sine').length).toBeGreaterThanOrEqual(1)
-    expect(types.filter((t) => t === 'sawtooth')).toHaveLength(2)
-    expect(made.osc.every((o) => o.started)).toBe(true)
-    expect(made.filter.filter((f) => f.type === 'lowpass')).toHaveLength(2)
+    expect(made.osc.map((o) => o.type)).toEqual(['sine'])
+    expect(made.osc[0].started).toBe(true)
+    expect(made.shaper).toHaveLength(1)
+    expect(made.shaper[0].oversample).toBe('4x')
+    const c = made.shaper[0].curve!
+    expect(c[0]).toBeCloseTo(-1, 3)
+    expect(c[c.length - 1]).toBeCloseTo(1, 3)
   })
 
-  test('a plain note attacks to 1 and releases by end + 31 ms', () => {
+  test('a plain note attacks to 1 and releases over the TAIL', () => {
     const { ctx, made } = fakeCtx()
     const v = createBassVoice(ctx, ctx.destination, sound, 0.8)
     v.play(ev(0.1, 0.5, 33), 1)
@@ -88,17 +89,9 @@ describe('createBassVoice', () => {
     expect(attack.time).toBeLessThan(1.12)
     const release = calls.filter((c) => c.fn === 'linear' && c.value === 0).at(-1)!
     expect(release.time).toBeGreaterThan(1.5)
-    expect(release.time).toBeLessThanOrEqual(1.5 + 0.031)
+    expect(release.time).toBeCloseTo(1.5 + tailSeconds(0.41), 6)
     const sub = made.osc.find((o) => o.type === 'sine')!
     expect(sub.frequency.calls.some((c) => c.fn === 'set' && Math.abs(c.value - 55) < 1e-6)).toBe(true)
-  })
-
-  test('a short note releases quickly, early', () => {
-    const { ctx, made } = fakeCtx()
-    const v = createBassVoice(ctx, ctx.destination, sound, 0.8)
-    v.play({ ...ev(0, 1, 33), short: true }, 0)
-    const release = ampOf(made).gain.calls.filter((c) => c.fn === 'linear' && c.value === 0).at(-1)!
-    expect(release.time).toBeCloseTo(0.12 + 0.012, 6)
   })
 
   test('a slide note bends the pitch and does not reattack', () => {
@@ -109,8 +102,9 @@ describe('createBassVoice', () => {
     const before = amp.gain.calls.length
     v.play(ev(0.5, 1, 40, 33), 0)
     const after = amp.gain.calls.slice(before)
+    // the first note's TAIL is cut by the slide, and nothing drops to silence before the new note ends
     const releaseAt = after.filter((c) => c.fn === 'linear' && c.value === 0)
-    expect(releaseAt.every((c) => c.time > 1)).toBe(true)
+    expect(releaseAt.every((c) => c.time >= 1)).toBe(true)
     const sub = made.osc.find((o) => o.type === 'sine')!
     const ramp = sub.frequency.calls.find((c) => c.fn === 'exp')!
     expect(ramp.value).toBeCloseTo(82.4069, 3)
@@ -139,16 +133,25 @@ describe('createBassVoice', () => {
     expect(ampOf(made)).toBeDefined()
   })
 
-  test('update moves level, tone and mix on the running voice, without new nodes', () => {
+  test('update moves the level and GRIT on the running voice, without new nodes', () => {
     const { ctx, made } = fakeCtx()
     const v = createBassVoice(ctx, ctx.destination, sound, 0.8)
-    const nodes = made.osc.length + made.gain.length + made.filter.length
-    v.update({ ...sound, tone: 1, mix: 0 }, 0, 2)
-    expect(made.osc.length + made.gain.length + made.filter.length).toBe(nodes)
-    const targets = (p: FakeParam) => p.calls.filter((c) => c.fn === 'target')
-    expect(made.filter.every((f) => targets(f.frequency).some((c) => Math.abs(c.value - 2000) < 1e-6 && c.time === 2))).toBe(true)
-    // the lane level goes to 0 (muted), the reese mix to 0
-    expect(made.gain.some((g) => targets(g.gain).some((c) => c.value === 0 && c.time === 2))).toBe(true)
+    const nodes = made.osc.length + made.gain.length + made.shaper.length
+    v.update({ ...sound, grit: 1 }, 0, 2)
+    expect(made.osc.length + made.gain.length + made.shaper.length).toBe(nodes)
+    const targets = (p: FakeParam) => p.calls.filter((c) => c.fn === 'target' && c.time === 2)
+    // the drive into the curve goes to full (1 = the curve's own drive of 8), and the lane level to 0 (muted)
+    expect(made.gain.some((g) => targets(g.gain).some((c) => c.value === 1))).toBe(true)
+    expect(made.gain.some((g) => targets(g.gain).some((c) => c.value === 0))).toBe(true)
+  })
+
+  test('update changes the TAIL of the next note', () => {
+    const { ctx, made } = fakeCtx()
+    const v = createBassVoice(ctx, ctx.destination, sound, 0.8)
+    v.update({ ...sound, tail: 1 }, 0.8, 0)
+    v.play(ev(0, 0.5, 33), 0)
+    const release = ampOf(made).gain.calls.filter((c) => c.fn === 'linear' && c.value === 0).at(-1)!
+    expect(release.time).toBeCloseTo(0.5 + 0.6, 6)
   })
 
   test('update changes how long the next slide bends', () => {

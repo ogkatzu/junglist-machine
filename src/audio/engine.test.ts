@@ -618,7 +618,7 @@ describe('bass', () => {
     expect(subSets()).toContain(55)
     // the slide note bends rather than sets
     expect(sub().frequency.log.some(([fn, v]) => fn === 'exp' && Math.abs(v - 82.41) < 0.01)).toBe(true)
-    expect(raw().oscillators.filter((o) => o.type === 'sawtooth')).toHaveLength(2)
+    expect(raw().oscillators.map((o) => o.type)).toEqual(['sine'])
     expect(fake.connect).toHaveBeenCalledTimes(1)
   })
 
@@ -659,7 +659,7 @@ describe('bass', () => {
     const tick = scheduledClick()
     tick(1)
     const built = raw().oscillators.length
-    engine.setSong(applySongAction(bassSong(), { type: 'bassSound', id: 'deep-sub' }))
+    engine.setSong(applySongAction(bassSong(), { type: 'setBassSound', patch: { grit: 0.9 } }))
     tick(1.1)
     expect(raw().oscillators.length).toBe(built)
     expect(raw().oscillators.every((o) => o.stopAt === undefined)).toBe(true)

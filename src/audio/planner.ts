@@ -1,6 +1,5 @@
 import { slotStep } from '../model/arrangement'
 import { LANES, rowToMidi, type BassNote, type BassPattern, type Lane } from '../model/bass'
-import { BASS_SOUNDS } from '../model/bassPresets'
 import { STEPS_PER_BAR, type Pattern } from '../model/pattern'
 import type { RenderRange } from '../model/renderRange'
 import type { Song } from '../model/song'
@@ -75,11 +74,7 @@ export interface BassEvent {
   end: number
   midi: number
   slideFrom: number | null
-  /** a short preset: quicker release */
-  short: boolean
 }
-
-const isShort = (song: Song) => BASS_SOUNDS[song.bass.sound.preset]?.short ?? false
 
 /** The note that ends exactly where `n` starts, in a pattern that loops (a note at step 0 looks at the end). */
 function noteBefore(pattern: BassPattern, n: BassNote): BassNote | undefined {
@@ -103,7 +98,6 @@ export function bassAtStep(song: Song, pattern: BassPattern, index: number): Bas
         end: n.length * stepSec,
         midi: rowToMidi(song.key, n.row),
         slideFrom: before ? rowToMidi(song.key, before.row) : null,
-        short: isShort(song),
       }
     })
 }
@@ -153,7 +147,7 @@ export function planBass(song: Song, range: RenderRange): BassEvent[] {
     for (const e of events) {
       const lengthSteps = Math.min(Math.round(e.end / stepSec), total - n)
       const slideFrom = e.slideFrom !== null && prev && prev.endStep === n ? prev.midi : null
-      out.push({ time: n * stepSec + e.time, end: (n + lengthSteps) * stepSec, midi: e.midi, slideFrom, short: e.short })
+      out.push({ time: n * stepSec + e.time, end: (n + lengthSteps) * stepSec, midi: e.midi, slideFrom })
       prev = { endStep: n + lengthSteps, midi: e.midi }
     }
   }

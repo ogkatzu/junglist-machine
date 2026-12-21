@@ -10,8 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 - The **BASS** key at the top now works. It opens the BASS screen, where you write a bassline under your break.
-- SOUND: four bass sounds to start from, DEEP SUB, ROLLING REESE, WARM BUKEM and DARK STAB. Each one is a round low sub with a growling reese on top.
-- BASS VOICE: three faders, MIX (SUB to REESE), TONE (DARK to BRIGHT) and GLIDE (QUICK to SLOW), plus HEAR and RESET.
+- SOUND: 808 SUB, a deep 808-style sub with some grit so it's heard on small speakers too. More sounds come later with your own bass samples.
+- BASS VOICE: three faders, GRIT (CLEAN to DIRTY), TAIL (SHORT to LONG) and GLIDE (QUICK to SLOW), plus HEAR and RESET.
 - LINE: ROLLER, HALF, OFFBEAT and DRIFT each write a whole bassline in one press. Press UNDO to take it back.
 - The note screen: one row for each note in the key (A minor for now), with HOME on both A rows, and one column per step. Click to add a note, drag its end to hold it longer, click it again to remove it. Only notes in the key are on the screen, so none can sound wrong.
 - SLIDE: the picked note bends in from the note before it. GLIDE sets how slowly.

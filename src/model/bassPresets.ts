@@ -1,15 +1,15 @@
 import { setBassBars, type BassNote, type BassPattern, type BassSoundId, type LineId } from './bass'
 import type { PatternBars } from './pattern'
 
-/** SOUND presets: starting points, tuned by ear. `short` also shortens each note's release. */
-export const BASS_SOUNDS: Record<BassSoundId, { label: string; mix: number; tone: number; glide: number; short: boolean }> = {
-  'deep-sub': { label: 'DEEP SUB', mix: 0.1, tone: 0.2, glide: 0.2, short: false },
-  'rolling-reese': { label: 'ROLLING REESE', mix: 0.6, tone: 0.35, glide: 0.2, short: false },
-  'warm-bukem': { label: 'WARM BUKEM', mix: 0.35, tone: 0.5, glide: 0.4, short: false },
-  'dark-stab': { label: 'DARK STAB', mix: 0.7, tone: 0.15, glide: 0.1, short: true },
+/**
+ * SOUND presets. The 808 sub was picked by ear in the sound lab: GRIT 2.5 (0.31 here), a 0.25 s TAIL
+ * (0.41) and a 0.12 s GLIDE (0.43). See bassVoice.ts for how the faders map to sound.
+ */
+export const BASS_SOUNDS: Record<BassSoundId, { label: string; grit: number; tail: number; glide: number }> = {
+  '808-sub': { label: '808 SUB', grit: 0.31, tail: 0.41, glide: 0.43 },
 }
 
-export const BASS_SOUND_IDS: BassSoundId[] = ['deep-sub', 'rolling-reese', 'warm-bukem', 'dark-stab']
+export const BASS_SOUND_IDS: BassSoundId[] = ['808-sub']
 export const LINE_IDS: LineId[] = ['roller', 'half', 'offbeat', 'drift']
 export const LINE_LABELS: Record<LineId, string> = { roller: 'ROLLER', half: 'HALF', offbeat: 'OFFBEAT', drift: 'DRIFT' }
 

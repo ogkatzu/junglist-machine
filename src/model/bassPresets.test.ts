@@ -41,11 +41,8 @@ describe('LINE presets', () => {
 })
 
 describe('SOUND presets', () => {
-  test('values and order', () => {
-    expect(BASS_SOUND_IDS).toEqual(['deep-sub', 'rolling-reese', 'warm-bukem', 'dark-stab'])
-    expect(BASS_SOUNDS['deep-sub']).toEqual({ label: 'DEEP SUB', mix: 0.1, tone: 0.2, glide: 0.2, short: false })
-    expect(BASS_SOUNDS['rolling-reese']).toEqual({ label: 'ROLLING REESE', mix: 0.6, tone: 0.35, glide: 0.2, short: false })
-    expect(BASS_SOUNDS['warm-bukem']).toEqual({ label: 'WARM BUKEM', mix: 0.35, tone: 0.5, glide: 0.4, short: false })
-    expect(BASS_SOUNDS['dark-stab']).toEqual({ label: 'DARK STAB', mix: 0.7, tone: 0.15, glide: 0.1, short: true })
+  test('one sound for now: the 808 sub, tuned in the sound lab (GRIT 2.5, TAIL 0.25 s, GLIDE 0.12 s)', () => {
+    expect(BASS_SOUND_IDS).toEqual(['808-sub'])
+    expect(BASS_SOUNDS['808-sub']).toEqual({ label: '808 SUB', grit: 0.31, tail: 0.41, glide: 0.43 })
   })
 })

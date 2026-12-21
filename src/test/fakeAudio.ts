@@ -104,6 +104,9 @@ export class FakeOfflineContext {
     this.oscillators.push(osc)
     return osc
   }
+  createWaveShaper() {
+    return { curve: null as Float32Array | null, oversample: 'none', connect: (n: unknown) => n, disconnect: () => {} }
+  }
   createBiquadFilter() {
     return { type: 'lowpass', frequency: fakeParam([]), Q: fakeParam([]), connect: (n: unknown) => n, disconnect: () => {} }
   }
