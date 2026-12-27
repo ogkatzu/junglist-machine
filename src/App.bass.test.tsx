@@ -76,15 +76,15 @@ test('ROLLER writes a bassline; UNDO takes it away', async () => {
   expect(notes()).toHaveLength(0)
 })
 
-test('the one SOUND, 808 SUB, is lit, and pressing it puts the faders back', async () => {
+test('the one SOUND, 808 SUB, is lit, and RESET puts the faders back', async () => {
   await onBass()
   expect(screen.getByRole('button', { name: '808 SUB' })).toHaveAttribute('aria-pressed', 'true')
   const grit = screen.getByRole('slider', { name: 'GRIT' })
   fireEvent.keyDown(grit, { key: 'ArrowUp' })
   fireEvent.keyUp(grit, { key: 'ArrowUp' })
   expect(lastSong().bass.sound.grit).toBe(0.32)
-  press('808 SUB')
-  expect(lastSong().bass.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.43 })
+  press('RESET')
+  expect(lastSong().bass.sound).toEqual({ id: '808-sub', grit: 0.31, filter: 1, tail: 0.41, glide: 0.26, loop: false })
 })
 
 test('PATTERN B on the BASS screen picks the bass pattern, not the break pattern', async () => {

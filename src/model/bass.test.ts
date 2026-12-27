@@ -2,6 +2,11 @@ import {
   addBassNote,
   defaultBass,
   defaultMix,
+  isSampleId,
+  SAMPLE_START,
+  SUB_808,
+  SUB_808_START,
+  voiceSound,
   deleteBassNote,
   emptyBassPattern,
   resizeBassNote,
@@ -111,7 +116,8 @@ describe('setBassBars', () => {
 describe('defaults', () => {
   test('defaultBass: 808 sub, three empty 2-bar patterns, A', () => {
     const b = defaultBass()
-    expect(b.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.43 })
+    expect(b.sound).toEqual({ id: SUB_808, ...SUB_808_START })
+    expect(SUB_808_START).toEqual({ grit: 0.31, filter: 1, tail: 0.41, glide: 0.26, loop: false })
     expect(b.current).toBe('A')
     for (const id of ['A', 'B', 'C'] as const) expect(b.patterns[id]).toEqual({ bars: 2, notes: [] })
   })
@@ -120,5 +126,22 @@ describe('defaults', () => {
       break: { volume: 0.8, mute: false, solo: false },
       bass: { volume: 0.8, mute: false, solo: false },
     })
+  })
+})
+
+describe('voiceSound', () => {
+  const id = 'a'.repeat(64)
+  test('falls back to 808 SUB start when the sample is missing', () => {
+    expect(voiceSound({ id, ...SAMPLE_START, grit: 0.9 }, false)).toEqual({ id: SUB_808, ...SUB_808_START })
+    const here = { id, ...SAMPLE_START, grit: 0.9 }
+    expect(voiceSound(here, true)).toEqual(here)
+    const sub = { id: SUB_808, ...SUB_808_START, grit: 0.5 }
+    expect(voiceSound(sub, false)).toEqual(sub)
+    expect(voiceSound(sub, true)).toEqual(sub)
+  })
+  test('isSampleId is a 64-char lowercase hex', () => {
+    expect(isSampleId(id)).toBe(true)
+    expect(isSampleId('808-sub')).toBe(false)
+    expect(isSampleId('A'.repeat(64))).toBe(false)
   })
 })

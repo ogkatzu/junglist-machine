@@ -3,6 +3,7 @@ import { defaultBass, defaultMix } from './bass'
 import { emptyPattern, updateStep } from './pattern'
 import { paintBars, setLoop, setSection, toggleLoop } from './arrangement'
 import { audioId, sanitizeSong } from './sanitize'
+import { glideSeconds } from '../audio/bassVoice'
 import { createSong, type Song } from './song'
 
 const good = (): Song => {
@@ -114,7 +115,29 @@ describe('bass and lane mix', () => {
   test('a save from the first v0.8 build (reese presets, MIX and TONE) opens as the 808 sub, keeping GLIDE', () => {
     const s = raw(good())
     s.bass = { sound: { preset: 'rolling-reese', mix: 0.6, tone: 0.35, glide: 0.2 }, patterns: {}, current: 'A' }
-    expect(sanitizeSong(s)!.bass.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.2 })
+    expect(sanitizeSong(s)!.bass.sound).toEqual({ id: '808-sub', grit: 0.31, filter: 1, tail: 0.41, glide: 0.12, loop: false })
+  })
+
+  test("loads a v0.8 song's bass sound", () => {
+    const s = raw(good())
+    s.bass = { sound: { preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.43 }, patterns: {}, current: 'A' }
+    const sound = sanitizeSong(s)!.bass.sound
+    expect(sound).toEqual({ id: '808-sub', grit: 0.31, filter: 1, tail: 0.41, glide: 0.26, loop: false })
+    expect(Math.abs(glideSeconds(sound.glide) - (0.02 + 0.23 * 0.43))).toBeLessThan(0.01)
+  })
+
+  test('keeps a sample id and drops a bad one', () => {
+    const withSound = (sound: unknown) => {
+      const s = raw(good())
+      s.bass = { sound, patterns: {}, current: 'A' }
+      return sanitizeSong(s)!.bass.sound
+    }
+    expect(withSound({ id: 'a'.repeat(64), grit: 0.1, filter: 0.5, tail: 0.5, glide: 0.5, loop: true })).toEqual({
+      id: 'a'.repeat(64), grit: 0.1, filter: 0.5, tail: 0.5, glide: 0.5, loop: true,
+    })
+    expect(withSound({ id: 'xyz' }).id).toBe('808-sub')
+    expect(withSound({ id: '808-sub', loop: 'yes' }).loop).toBe(false)
+    expect(withSound({ id: '808-sub', filter: 7 }).filter).toBe(1)
   })
 
   test('a song with bass comes back unchanged', () => {
@@ -122,7 +145,7 @@ describe('bass and lane mix', () => {
     const withBass: Song = {
       ...s,
       bass: {
-        sound: { preset: '808-sub', grit: 0.2, tail: 0.5, glide: 0.4 },
+        sound: { id: '808-sub', grit: 0.2, filter: 0.8, tail: 0.5, glide: 0.4, loop: true },
         patterns: {
           A: { bars: 2, notes: [{ start: 0, length: 3, row: 0, slide: false }, { start: 3, length: 1, row: 4, slide: true }], line: 'roller' },
           B: { bars: 1, notes: [] },
@@ -161,7 +184,7 @@ describe('bass and lane mix', () => {
     s.mix = { break: { volume: 3, mute: 'no', solo: true }, bass: null }
     s.arrangement.bass = [{ pattern: 'Z', bar: 0 }, { pattern: 'A', bar: 0 }]
     const out = sanitizeSong(s)!
-    expect(out.bass.sound).toEqual({ preset: '808-sub', grit: 1, tail: 0, glide: 0.43 })
+    expect(out.bass.sound).toEqual({ id: '808-sub', grit: 1, filter: 1, tail: 0, glide: 0.26, loop: false })
     const a = out.bass.patterns.A
     expect(a.line).toBeUndefined()
     expect(a.bars).toBe(1)

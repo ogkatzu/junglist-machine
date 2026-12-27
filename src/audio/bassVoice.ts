@@ -32,9 +32,14 @@ export function tailSeconds(tail: number): number {
   return 0.01 + 0.59 * Math.min(1, Math.max(0, tail))
 }
 
-/** GLIDE 0..1 → 20 ms to 250 ms per slide (0.43 → about 0.12 s). */
+/** GLIDE 0..1 → 20 ms to 400 ms per slide (0.26 → about 0.12 s, the 808 SUB's start). */
 export function glideSeconds(glide: number): number {
-  return 0.02 + 0.23 * Math.min(1, Math.max(0, glide))
+  return 0.02 + 0.38 * Math.min(1, Math.max(0, glide))
+}
+
+/** FILTER 0..1 → 80 Hz to 8 kHz, exponential. */
+export function filterHz(filter: number): number {
+  return 80 * 100 ** Math.min(1, Math.max(0, filter))
 }
 
 const mtof = (midi: number) => 440 * 2 ** ((midi - 69) / 12)

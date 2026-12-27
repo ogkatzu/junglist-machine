@@ -1,5 +1,4 @@
-import type { BassSound } from '../../model/bass'
-import { BASS_SOUND_IDS, BASS_SOUNDS } from '../../model/bassPresets'
+import { SUB_808, SUB_808_START, type BassSound, type BassValues } from '../../model/bass'
 import type { SongAction } from '../../state/songReducer'
 import { Fader } from './Fader'
 import { Key } from './Key'
@@ -21,22 +20,19 @@ function VoiceFader({ help, label, value, low, high, onCommit }: { help: string;
 
 /** The BASS screen's top row: SOUND, the BASS VOICE faders (GRIT, TAIL, GLIDE), and the KEY readout. */
 export function BassSection({ sound, keyLabel, dispatch, onHear }: { sound: BassSound; keyLabel: string; dispatch(a: SongAction): void; onHear(): void }) {
-  const set = (patch: Partial<Pick<BassSound, 'grit' | 'tail' | 'glide'>>) => dispatch({ type: 'setBassSound', patch })
+  const set = (patch: Partial<BassValues>) => dispatch({ type: 'setBassSound', patch })
   return (
     <section className="rowA bass">
       <div className="cart plate">
         <div className="strip">SOUND</div>
         <div className="presets recess" role="group" aria-label="Bass sound" data-help="bass-sound">
-          {BASS_SOUND_IDS.map((id) => (
-            <Key
-              key={id}
-              label={BASS_SOUNDS[id].label}
-              lamp={sound.preset === id}
-              variant={sound.preset === id ? 'sel' : 'sand'}
-              pressed={sound.preset === id}
-              onPress={() => dispatch({ type: 'bassSound', id })}
-            />
-          ))}
+          <Key
+            label="808 SUB"
+            lamp={sound.id === SUB_808}
+            variant={sound.id === SUB_808 ? 'sel' : 'sand'}
+            pressed={sound.id === SUB_808}
+            onPress={() => dispatch({ type: 'bassSound', id: SUB_808, values: SUB_808_START })}
+          />
         </div>
       </div>
       <div className="slice plate">
@@ -47,7 +43,7 @@ export function BassSection({ sound, keyLabel, dispatch, onHear }: { sound: Bass
           <VoiceFader help="bass-glide" label="GLIDE" value={sound.glide} low="QUICK" high="SLOW" onCommit={(v) => set({ glide: v / 100 })} />
           <div className="sidekeys">
             <Key help="bass-hear" label="HEAR" variant="go" onPress={onHear} />
-            <Key help="bass-reset" under="RESET" ariaLabel="RESET" variant="dark" onPress={() => dispatch({ type: 'bassSound', id: sound.preset })} />
+            <Key help="bass-reset" under="RESET" ariaLabel="RESET" variant="dark" onPress={() => dispatch({ type: 'resetBassSound' })} />
           </div>
         </div>
       </div>

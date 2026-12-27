@@ -1,15 +1,6 @@
-import { setBassBars, type BassNote, type BassPattern, type BassSoundId, type LineId } from './bass'
+import { setBassBars, type BassNote, type BassPattern, type LineId } from './bass'
 import type { PatternBars } from './pattern'
 
-/**
- * SOUND presets. The 808 sub was picked by ear in the sound lab: GRIT 2.5 (0.31 here), a 0.25 s TAIL
- * (0.41) and a 0.12 s GLIDE (0.43). See bassVoice.ts for how the faders map to sound.
- */
-export const BASS_SOUNDS: Record<BassSoundId, { label: string; grit: number; tail: number; glide: number }> = {
-  '808-sub': { label: '808 SUB', grit: 0.31, tail: 0.41, glide: 0.43 },
-}
-
-export const BASS_SOUND_IDS: BassSoundId[] = ['808-sub']
 export const LINE_IDS: LineId[] = ['roller', 'half', 'offbeat', 'drift']
 export const LINE_LABELS: Record<LineId, string> = { roller: 'ROLLER', half: 'HALF', offbeat: 'OFFBEAT', drift: 'DRIFT' }
 

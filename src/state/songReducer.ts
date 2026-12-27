@@ -23,12 +23,16 @@ import {
   toggleBassSlide,
   type BassPattern,
   type BassSound,
-  type BassSoundId,
+  type BassValues,
+  SAMPLE_START,
+  SUB_808_START,
+  isSampleId,
+  SUB_808,
   type Lane,
   type LaneMix,
   type LineId,
 } from '../model/bass'
-import { BASS_SOUNDS, linePattern } from '../model/bassPresets'
+import { linePattern } from '../model/bassPresets'
 import { dealGroove, fillGroove, type GrooveId } from '../model/grooves'
 
 export type SongAction =
@@ -61,9 +65,11 @@ export type SongAction =
   | { type: 'setBassPattern'; id: PatternId }
   | { type: 'setBassBars'; bars: PatternBars }
   | { type: 'bassLine'; id: LineId }
-  /** loads the preset's MIX, TONE and GLIDE; also RESET */
-  | { type: 'bassSound'; id: BassSoundId }
-  | { type: 'setBassSound'; patch: Partial<Pick<BassSound, 'grit' | 'tail' | 'glide'>> }
+  /** sets the song's bass sound and its fader values; no-op if the id is already the song's */
+  | { type: 'bassSound'; id: string; values: BassValues }
+  | { type: 'setBassSound'; patch: Partial<BassValues> }
+  /** puts the current sound's faders back to its start settings (RESET) */
+  | { type: 'resetBassSound' }
   /** one press or drag on the BASS row, painting the current bass pattern */
   | { type: 'paintBassBars'; from: number; to: number }
   | { type: 'clearBassBars'; from: number; to: number }
@@ -94,7 +100,8 @@ const unit = (v: number | undefined, fallback: number) =>
 
 const withSound = (s: Song, sound: BassSound): Song => {
   const o = s.bass.sound
-  const same = o.preset === sound.preset && o.grit === sound.grit && o.tail === sound.tail && o.glide === sound.glide
+  const same =
+    o.id === sound.id && o.grit === sound.grit && o.filter === sound.filter && o.tail === sound.tail && o.glide === sound.glide && o.loop === sound.loop
   return same ? s : { ...s, bass: { ...s.bass, sound } }
 }
 
@@ -202,12 +209,25 @@ export function applySongAction(s: Song, a: SongAction): Song {
         return p.line === a.id && JSON.stringify(p.notes) === JSON.stringify(next.notes) ? p : next
       })
     case 'bassSound': {
-      const v = BASS_SOUNDS[a.id]
-      return v ? withSound(s, { preset: a.id, grit: v.grit, tail: v.tail, glide: v.glide }) : s
+      if (a.id === s.bass.sound.id || (a.id !== SUB_808 && !isSampleId(a.id))) return s
+      const v = a.values
+      return withSound(s, { id: a.id, grit: unit(v.grit, 0), filter: unit(v.filter, 1), tail: unit(v.tail, 0), glide: unit(v.glide, 0), loop: v.loop === true })
     }
     case 'setBassSound': {
       const o = s.bass.sound
-      return withSound(s, { ...o, grit: unit(a.patch.grit, o.grit), tail: unit(a.patch.tail, o.tail), glide: unit(a.patch.glide, o.glide) })
+      const p = a.patch
+      return withSound(s, {
+        ...o,
+        grit: unit(p.grit, o.grit),
+        filter: unit(p.filter, o.filter),
+        tail: unit(p.tail, o.tail),
+        glide: unit(p.glide, o.glide),
+        loop: p.loop ?? o.loop,
+      })
+    }
+    case 'resetBassSound': {
+      const o = s.bass.sound
+      return withSound(s, { id: o.id, ...(o.id === SUB_808 ? SUB_808_START : SAMPLE_START) })
     }
     case 'paintBassBars': {
       const id = s.bass.current

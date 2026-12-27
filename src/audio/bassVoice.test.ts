@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { createBassVoice, glideSeconds, gritDrive, tailSeconds } from './bassVoice'
+import { createBassVoice, filterHz, glideSeconds, gritDrive, tailSeconds } from './bassVoice'
 import type { BassEvent } from './planner'
 
 type Call = { fn: string; value: number; time: number }
@@ -42,7 +42,7 @@ function fakeCtx() {
   return { ctx: ctx as unknown as BaseAudioContext, made }
 }
 
-const sound = { preset: '808-sub' as const, grit: 0.31, tail: 0.41, glide: 0.2 }
+const sound = { id: '808-sub', grit: 0.31, filter: 1, tail: 0.41, glide: 0.2, loop: false }
 const ev = (time: number, end: number, midi: number, slideFrom: number | null = null): BassEvent => ({ time, end, midi, slideFrom })
 /** the amp is the gain whose first scheduled call sets the attack */
 const ampOf = (made: ReturnType<typeof fakeCtx>['made']) => made.gain.find((g) => g.gain.calls.some((c) => c.fn === 'linear' && c.value === 1))!
@@ -58,10 +58,15 @@ describe('mappings', () => {
     expect(tailSeconds(0.41)).toBeCloseTo(0.2519, 9)
     expect(tailSeconds(1)).toBeCloseTo(0.6, 9)
   })
-  test('glideSeconds: 20 ms to 250 ms, linear', () => {
+  test('glideSeconds: 20 ms to 400 ms, linear', () => {
     expect(glideSeconds(0)).toBeCloseTo(0.02, 9)
-    expect(glideSeconds(0.5)).toBeCloseTo(0.135, 9)
-    expect(glideSeconds(1)).toBeCloseTo(0.25, 9)
+    expect(glideSeconds(0.5)).toBeCloseTo(0.21, 9)
+    expect(glideSeconds(1)).toBeCloseTo(0.4, 9)
+  })
+  test('filterHz: 80 Hz to 8 kHz, exponential', () => {
+    expect(filterHz(0)).toBe(80)
+    expect(filterHz(1)).toBeCloseTo(8000, 6)
+    expect(filterHz(0.9)).toBeCloseTo(5048, 0)
   })
 })
 

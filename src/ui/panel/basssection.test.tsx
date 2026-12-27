@@ -3,13 +3,13 @@ import { vi } from 'vitest'
 import { BassSection } from './BassSection'
 import { LinePanel } from './LinePanel'
 
-const sound = { preset: '808-sub' as const, grit: 0.31, tail: 0.5, glide: 0.43 }
+const sound = { id: '808-sub', grit: 0.31, filter: 1, tail: 0.5, glide: 0.26, loop: false }
 
-test('RESET reloads the current preset', () => {
+test('RESET puts the faders back', () => {
   const dispatch = vi.fn()
   render(<BassSection sound={sound} keyLabel="A MINOR" dispatch={dispatch} onHear={vi.fn()} />)
   fireEvent.click(screen.getByRole('button', { name: 'RESET' }))
-  expect(dispatch).toHaveBeenCalledWith({ type: 'bassSound', id: '808-sub' })
+  expect(dispatch).toHaveBeenCalledWith({ type: 'resetBassSound' })
 })
 
 test('the faders show 0–100 and end labels', () => {
@@ -27,7 +27,7 @@ test('HEAR calls onHear; a SOUND key dispatches its preset', () => {
   fireEvent.click(screen.getByRole('button', { name: 'HEAR' }))
   expect(onHear).toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: '808 SUB' }))
-  expect(dispatch).toHaveBeenCalledWith({ type: 'bassSound', id: '808-sub' })
+  expect(dispatch).toHaveBeenCalledWith({ type: 'bassSound', id: '808-sub', values: { grit: 0.31, filter: 1, tail: 0.41, glide: 0.26, loop: false } })
 })
 
 test('LinePanel lights the current line and picks', () => {

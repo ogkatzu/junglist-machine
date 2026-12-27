@@ -11,7 +11,10 @@ import {
   resizeBassNote,
   type Bass,
   type BassPattern,
-  type BassSoundId,
+  type BassSound,
+  isSampleId,
+  SUB_808,
+  SUB_808_START,
   type Lane,
   type LaneMix,
   type LineId,
@@ -29,7 +32,6 @@ const PRESETS: GrooveId[] = ['amen', 'two-step', 'half', 'think', 'chop', 'ghost
 const NOTES: NoteName[] = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const SCALES: ScaleName[] = ['natural-minor', 'dorian', 'major']
 const IDS: PatternId[] = ['A', 'B', 'C']
-const SOUND_IDS: BassSoundId[] = ['808-sub']
 const LINES: LineId[] = ['roller', 'half', 'offbeat', 'drift']
 
 type Rec = Record<string, unknown>
@@ -106,19 +108,32 @@ function bassPatternFrom(v: unknown): BassPattern {
   return p
 }
 
+/**
+ * A v0.8 sound has `preset` and no `id`: it was always the 808 SUB, and its GLIDE (0..0.23 s range)
+ * is rescaled to the new 0..0.38 s range so the seconds stay the same. The first v0.8 build had reese
+ * presets with MIX and TONE: those fall back to the 808's GRIT and TAIL.
+ */
+function bassSoundFrom(sound: Rec): BassSound {
+  const d = SUB_808_START
+  const legacy = 'preset' in sound && !('id' in sound)
+  const id = legacy ? SUB_808 : typeof sound.id === 'string' && isSampleId(sound.id) ? sound.id : SUB_808
+  return {
+    id,
+    grit: unit(sound.grit, d.grit),
+    filter: unit(sound.filter, d.filter),
+    tail: unit(sound.tail, d.tail),
+    glide: legacy ? (num(sound.glide) ? Math.round(clamp((0.23 * clamp(sound.glide, 0, 1)) / 0.38, 0, 1) * 100) / 100 : d.glide) : unit(sound.glide, d.glide),
+    loop: sound.loop === true,
+  }
+}
+
 function bassFrom(v: unknown): Bass {
   const d = defaultBass()
   if (!isRec(v)) return d
   const sound = isRec(v.sound) ? v.sound : {}
   const patterns = isRec(v.patterns) ? v.patterns : {}
   return {
-    sound: {
-      preset: oneOf(sound.preset, SOUND_IDS, d.sound.preset),
-      // the first v0.8 build had reese presets with MIX and TONE: they fall back to the 808's GRIT and TAIL
-      grit: unit(sound.grit, d.sound.grit),
-      tail: unit(sound.tail, d.sound.tail),
-      glide: unit(sound.glide, d.sound.glide),
-    },
+    sound: bassSoundFrom(sound),
     patterns: { A: bassPatternFrom(patterns.A), B: bassPatternFrom(patterns.B), C: bassPatternFrom(patterns.C) },
     current: oneOf(v.current, IDS, 'A'),
   }
