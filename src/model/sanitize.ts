@@ -12,13 +12,16 @@ import {
   type Bass,
   type BassPattern,
   type BassSound,
+  type BassValues,
   isSampleId,
+  SAMPLE_START,
   SUB_808,
   SUB_808_START,
   type Lane,
   type LaneMix,
   type LineId,
 } from './bass'
+import { FINE_MAX, FINE_STEP, HOME_MAX, HOME_MIN, NAME_MAX as BASS_NAME_MAX, type BassRecord } from './bassLibrary'
 import { emptyStep, STEPS_PER_BAR, type GrooveId, type Pattern, type PatternBars, type PatternId, type Roll, type Step } from './pattern'
 import { clampTempo, createSong, type NoteName, type ScaleName, type Song } from './song'
 
@@ -124,6 +127,30 @@ function bassSoundFrom(sound: Rec): BassSound {
     tail: unit(sound.tail, d.tail),
     glide: legacy ? (num(sound.glide) ? Math.round(clamp((0.23 * clamp(sound.glide, 0, 1)) / 0.38, 0, 1) * 100) / 100 : d.glide) : unit(sound.glide, d.glide),
     loop: sound.loop === true,
+  }
+}
+
+/** A library record read from IndexedDB: anything damaged is dropped, anything missing gets a safe value. */
+export function sanitizeBassRecord(raw: unknown): BassRecord | null {
+  if (!isRec(raw) || typeof raw.id !== 'string' || !isSampleId(raw.id)) return null
+  const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, BASS_NAME_MAX) : ''
+  if (!name) return null
+  const last = isRec(raw.last) ? raw.last : {}
+  const d = SAMPLE_START
+  const values: BassValues = {
+    grit: unit(last.grit, d.grit),
+    filter: unit(last.filter, d.filter),
+    tail: unit(last.tail, d.tail),
+    glide: unit(last.glide, d.glide),
+    loop: last.loop === true,
+  }
+  return {
+    id: raw.id,
+    name,
+    home: num(raw.home) ? clamp(Math.round(raw.home), HOME_MIN, HOME_MAX) : HOME_MIN,
+    fine: num(raw.fine) ? clamp(Math.round(raw.fine / FINE_STEP) * FINE_STEP, -FINE_MAX, FINE_MAX) : 0,
+    last: values,
+    addedAt: num(raw.addedAt) ? raw.addedAt : 0,
   }
 }
 

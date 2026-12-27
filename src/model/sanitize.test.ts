@@ -1,8 +1,8 @@
 import { chopEqual } from './breakInfo'
-import { defaultBass, defaultMix } from './bass'
+import { defaultBass, defaultMix, SAMPLE_START } from './bass'
 import { emptyPattern, updateStep } from './pattern'
 import { paintBars, setLoop, setSection, toggleLoop } from './arrangement'
-import { audioId, sanitizeSong } from './sanitize'
+import { audioId, sanitizeBassRecord, sanitizeSong } from './sanitize'
 import { glideSeconds } from '../audio/bassVoice'
 import { createSong, type Song } from './song'
 
@@ -207,5 +207,28 @@ describe('bass and lane mix', () => {
     expect(out.mix.bass).toEqual(defaultMix().bass)
     expect(out.arrangement.bass[0]).toBeNull()
     expect(out.arrangement.bass[1]).toEqual({ pattern: 'A', bar: 0 })
+  })
+})
+
+describe('sanitizeBassRecord', () => {
+  const id = 'ab'.repeat(32)
+  it('drops a record with a bad id or no name', () => {
+    expect(sanitizeBassRecord({ id: 'nope', name: 'X' })).toBeNull()
+    expect(sanitizeBassRecord({ id, name: '' })).toBeNull()
+    expect(sanitizeBassRecord({ id, name: '   ' })).toBeNull()
+    expect(sanitizeBassRecord({ id })).toBeNull()
+    expect(sanitizeBassRecord(null)).toBeNull()
+  })
+  it('clamps home to 21..60 rounded, and fine to ±50 in tens', () => {
+    expect(sanitizeBassRecord({ id, name: 'X', home: 99, fine: 400 })).toMatchObject({ home: 60, fine: 50 })
+    expect(sanitizeBassRecord({ id, name: 'X', home: 3, fine: -400 })).toMatchObject({ home: 21, fine: -50 })
+    expect(sanitizeBassRecord({ id, name: 'X', home: 33.6, fine: 14 })).toMatchObject({ home: 34, fine: 10 })
+  })
+  it('fills last from SAMPLE_START, clamps it, and keeps name and addedAt tidy', () => {
+    const r = sanitizeBassRecord({ id, name: ' ' + 'q'.repeat(40), last: { grit: 5, tail: 'x', loop: true }, addedAt: 'no' })!
+    expect(r.last).toEqual({ ...SAMPLE_START, grit: 1, loop: true })
+    expect(r.name).toBe('q'.repeat(24))
+    expect(r.addedAt).toBe(0)
+    expect(sanitizeBassRecord({ id, name: 'X' })!.last).toEqual(SAMPLE_START)
   })
 })
