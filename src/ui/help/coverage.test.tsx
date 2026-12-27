@@ -20,6 +20,8 @@ vi.mock('../../audio/engine', () => ({
     setSong: vi.fn(),
     audition: vi.fn(async () => {}),
     auditionBass: vi.fn(async () => {}),
+    setBassSample: vi.fn(),
+    tune: vi.fn(async () => {}),
     onStep: () => () => {},
     decode: fake.decode,
     setMode: vi.fn(),

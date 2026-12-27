@@ -271,6 +271,9 @@ function stopSource(n: SampleNote, t: number) {
   }
 }
 
+/** each sample's seamed loop copy, made once and shared by every voice (and TUNE) that plays it */
+const seamedCopies = new WeakMap<AudioBuffer, AudioBuffer>()
+
 function createSamplerVoice(
   ctx: BaseAudioContext,
   out: AudioNode,
@@ -295,15 +298,15 @@ function createSamplerVoice(
   let last: SampleNote | null = null
   let live: SampleNote[] = []
 
-  let seamed: AudioBuffer | null = null
   /** the copy of the sample whose loop seam is cross-faded, made the first time a note loops */
   function loopBuffer(): AudioBuffer {
-    if (seamed) return seamed
+    const cached = seamedCopies.get(buffer)
+    if (cached) return cached
     const region = loopRegion(buffer.duration)
     const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c))
     const copy = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate)
     seamChannels(channels, buffer.sampleRate, region).forEach((ch, c) => copy.getChannelData(c).set(ch))
-    seamed = copy
+    seamedCopies.set(buffer, copy)
     return copy
   }
 

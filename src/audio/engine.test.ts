@@ -73,7 +73,7 @@ import { amenSong, arrangedSong } from '../test/songs'
 import { planRange } from './planner'
 import { renderRange } from '../model/renderRange'
 import { createSong, type Song } from '../model/song'
-import { FakeOfflineContext } from '../test/fakeAudio'
+import { FakeOfflineContext, fakeAudioBuffer } from '../test/fakeAudio'
 
 function scheduledClick(): (time: number) => void {
   const calls = fake.transport.scheduleRepeat.mock.calls as unknown as [(t: number) => void][]
@@ -694,5 +694,132 @@ describe('bass', () => {
     engine.setSong(createSong())
     await expect(engine.auditionBass(2)).resolves.toBeUndefined()
     expect(subSets()).toContain(65.41)
+  })
+})
+
+describe('bass sample and TUNE', () => {
+  const ID_A = 'a'.repeat(64)
+  const ID_B = 'b'.repeat(64)
+  const sampleOf = (id: string, home = 33, fine = 0) => ({ id, buffer: fakeAudioBuffer(new Float32Array(44100)), home, fine })
+  const sampleSong = (id: string): Song => {
+    const base = createSong()
+    return {
+      ...base,
+      swing: 0,
+      bass: {
+        ...base.bass,
+        sound: { id, grit: 0.12, filter: 0.9, tail: 0.66, glide: 0.74, loop: false },
+        patterns: { ...base.bass.patterns, A: { bars: 1, notes: [{ start: 0, length: 16, row: 0, slide: false }] } },
+      },
+    }
+  }
+  /** hum oscillators still sounding (no stop scheduled) */
+  const hums = () => raw().oscillators.filter((o) => (o.frequency.value === 55 || o.frequency.value === 110) && o.stopAt === undefined)
+
+  test('setBassSample with a new id rebuilds the voice; same id with a new home updates it', async () => {
+    const engine = createToneEngine()
+    const a = sampleOf(ID_A)
+    engine.setSong(sampleSong(ID_A))
+    engine.setBassSample(a)
+    await engine.play()
+    const tick = scheduledClick()
+    tick(11)
+    expect(raw().sources[0].buffer).toBe(a.buffer)
+    expect(raw().filters).toHaveLength(1)
+
+    // same sample, new home note: the same voice retunes the held note
+    engine.setBassSample({ ...a, home: 35 })
+    tick(11.1)
+    expect(raw().filters).toHaveLength(1)
+    expect(raw().sources[0].playbackRate.log.some(([fn, v]) => fn === 'target' && Math.abs(v - 2 ** (-2 / 12)) < 1e-9)).toBe(true)
+
+    // another sample: the old voice fades and a new one is built
+    const b = sampleOf(ID_B)
+    engine.setSong(sampleSong(ID_B))
+    engine.setBassSample(b)
+    tick(11.2)
+    expect(raw().filters).toHaveLength(2)
+    // the old note fades out at that 16th, not left to ring
+    expect(raw().sources[0].stops.at(-1)).toBeLessThanOrEqual(11.2 + 0.03)
+    // the next time round, the note plays the new sample
+    for (let n = 3; n <= 16; n++) tick(11 + n * 0.1)
+    expect(raw().sources.at(-1)!.buffer).toBe(b.buffer)
+    expect(raw().oscillators).toHaveLength(0)
+  })
+
+  test('a sample sound with no sample loaded plays 808 SUB', async () => {
+    const engine = createToneEngine()
+    engine.setSong(sampleSong(ID_A))
+    await engine.play()
+    scheduledClick()(11)
+    expect(raw().sources).toHaveLength(0)
+    expect(raw().oscillators.map((o) => o.type)).toEqual(['sine'])
+  })
+
+  test('tune(true) twice leaves one set of hums', async () => {
+    const engine = createToneEngine()
+    engine.setSong(sampleSong(ID_A))
+    engine.setBassSample(sampleOf(ID_A, 30, 20))
+    void engine.tune(true)
+    await engine.tune(true)
+    await engine.tune(true)
+    expect(hums().map((o) => o.frequency.value).sort()).toEqual([110, 55])
+    // the sample loops at the rate that makes it an A1
+    const src = raw().sources.filter((s) => s.stops.every((t) => t > 1000))
+    expect(src).toHaveLength(1)
+    expect(src[0].loop).toBe(true)
+    expect(src[0].playbackRate.value).toBeCloseTo(2 ** ((33 - 30 - 0.2) / 12), 12)
+    await engine.tune(false)
+    await engine.tune(false)
+    expect(hums()).toHaveLength(0)
+  })
+
+  test('TUNE with 808 SUB does nothing', async () => {
+    const engine = createToneEngine()
+    engine.setSong(createSong())
+    await engine.tune(true)
+    expect(raw().oscillators).toHaveLength(0)
+  })
+
+  test('home note changes retune TUNE; another sample stops it', async () => {
+    const engine = createToneEngine()
+    engine.setSong(sampleSong(ID_A))
+    const a = sampleOf(ID_A)
+    engine.setBassSample(a)
+    await engine.tune(true)
+    engine.setBassSample({ ...a, home: 32 })
+    expect(raw().sources[0].playbackRate.log.some(([fn, v]) => fn === 'target' && Math.abs(v - 2 ** (1 / 12)) < 1e-9)).toBe(true)
+    expect(hums()).toHaveLength(2)
+    engine.setBassSample(null)
+    expect(hums()).toHaveLength(0)
+  })
+
+  test('play() while tuning stops TUNE', async () => {
+    const engine = createToneEngine()
+    engine.setSong(sampleSong(ID_A))
+    engine.setBassSample(sampleOf(ID_A))
+    await engine.tune(true)
+    expect(hums()).toHaveLength(2)
+    await engine.play()
+    expect(hums()).toHaveLength(0)
+  })
+
+  test('auditionBass while tuning stops TUNE', async () => {
+    const engine = createToneEngine()
+    engine.setSong(sampleSong(ID_A))
+    engine.setBassSample(sampleOf(ID_A))
+    await engine.tune(true)
+    await engine.auditionBass(0)
+    expect(hums()).toHaveLength(0)
+  })
+
+  test('TUNE while the song plays stops the song first', async () => {
+    const engine = createToneEngine()
+    engine.setSong(sampleSong(ID_A))
+    engine.setBassSample(sampleOf(ID_A))
+    await engine.play()
+    await engine.tune(true)
+    expect(engine.isPlaying()).toBe(false)
+    expect(hums()).toHaveLength(2)
   })
 })

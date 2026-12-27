@@ -6,8 +6,8 @@ import { DEFAULT_TEMPO, clampTempo, type Song } from '../model/song'
 import { planHit, rollHits, stepDuration, swingDelay, type Hit } from './hits'
 import { isAccent } from './metronome'
 import { bassAtSongStep, bassAtStep, laneGain, songStep, stepSound, type BassEvent } from './planner'
-import { createBassVoice, type BassVoice } from './bassVoice'
-import { rowToMidi } from '../model/bass'
+import { createBassVoice, type BassSample, type BassVoice } from './bassVoice'
+import { SUB_808, rowToMidi, voiceSound, type BassSound } from '../model/bass'
 
 export interface AudioEngine {
   /** Unlocks audio, starts from bar 1. No-op if already playing. */
@@ -36,7 +36,21 @@ export interface AudioEngine {
   setMode(mode: 'pattern' | 'song'): void
   /** Called once when song mode reaches the end of the arrangement. Returns unsubscribe. */
   onEnd(cb: () => void): () => void
+  /** the decoded sample for the song's current bass sound, or null (808 SUB, or not available yet) */
+  setBassSample(sample: BassSample | null): void
+  /**
+   * Starts (true) or stops (false) TUNE for the current sample: hums on A1 (gain 0.25) and A2 (gain 0.08)
+   * + the sample looped at the speed for MIDI 33. Stops the song first. Does nothing for 808 SUB.
+   */
+  tune(on: boolean): Promise<void>
 }
+
+/** TUNE's reference hums: A1 and A2 (A2 so it is heard on small speakers) */
+const HUMS: [freq: number, level: number][] = [[55, 0.25], [110, 0.08]]
+/** the note TUNE plays the sample as: A1 */
+const TUNE_MIDI = 33
+/** TUNE holds its note this long (seconds); it is stopped long before */
+const TUNE_HOLD = 3600
 
 /** A copy of the break played backwards. Built by hand: Tone's own reverse flips the audio in place. */
 const hasBassNotes = (s: Song | null) => !!s && Object.values(s.bass.patterns).some((p) => p.notes.length > 0)
@@ -81,40 +95,86 @@ export function createToneEngine(): AudioEngine {
   let songBar: number | null = null
   const emit = (index: number | null, bassIndex: number | null = null) => listeners.forEach((cb) => cb(index, bassIndex))
 
-  // the bass: one voice on Tone's own audio context, built on first use; a new sound or lane level
-  // moves it smoothly, so a held note carries on
+  // the bass: one voice on Tone's own audio context, built on first use; new fader values, lane level
+  // or tuning move it smoothly, so a held note carries on; another sample, or 808 <-> sample, builds a new one
   let bassOut: GainNode | null = null
-  let bass: { voice: BassVoice; key: string } | null = null
-  const bassKey = (s: Song, gain: number) => JSON.stringify([s.bass.sound, gain])
+  let bass: { voice: BassVoice; soundId: string; key: string } | null = null
+  /** the decoded sample of the song's bass sound, once it is available */
+  let bassSample: BassSample | null = null
+  const bassKey = (sound: BassSound, gain: number, sample: BassSample | null) =>
+    JSON.stringify([sound, gain, sample?.home, sample?.fine])
 
-  /** Fades the bass voice out at `at`, stops it on the audio clock once the fade is done, and lets it go. */
-  function retireBass(at: number) {
-    if (!bass) return
-    const old = bass.voice
-    old.stopAll(at)
-    old.disconnect(at + 0.02)
-    // unplug the nodes once they have long gone quiet
-    setTimeout(() => old.disconnect(), 1000)
-    bass = null
+  /** What the bass plays: the song's sound with its sample, or 808 SUB while the sample isn't available. */
+  function effectiveBass(s: Song): { sound: BassSound; sample: BassSample | null } {
+    const sound = voiceSound(s.bass.sound, bassSample !== null && bassSample.id === s.bass.sound.id)
+    return { sound, sample: sound.id === SUB_808 ? null : bassSample }
   }
 
-  /** The bass voice, set to this sound and level from `at`. */
-  function bassVoice(s: Song, gain: number, at: number): BassVoice {
-    const key = bassKey(s, gain)
-    if (bass) {
-      if (bass.key !== key) {
-        bass.voice.update(s.bass.sound, gain, at)
-        bass.key = key
-      }
-      return bass.voice
-    }
+  /** the raw audio context and the bass output on it, made on first use */
+  function bassContext(): { ctx: BaseAudioContext; out: GainNode } {
     const ctx = Tone.getContext().rawContext as BaseAudioContext
     if (!bassOut) {
       bassOut = ctx.createGain()
       Tone.connect(bassOut, Tone.getDestination())
     }
-    bass = { voice: createBassVoice(ctx, bassOut, s.bass.sound, gain), key }
+    return { ctx, out: bassOut }
+  }
+
+  /** Fades a bass voice out at `at`, stops it on the audio clock once the fade is done, and lets it go. */
+  function retireVoice(old: BassVoice, at: number) {
+    old.stopAll(at)
+    old.disconnect(at + 0.02)
+    // unplug the nodes once they have long gone quiet
+    setTimeout(() => old.disconnect(), 1000)
+  }
+
+  function retireBass(at: number) {
+    if (!bass) return
+    retireVoice(bass.voice, at)
+    bass = null
+  }
+
+  /** The bass voice, set to this sound and level from `at`. */
+  function bassVoice(s: Song, gain: number, at: number): BassVoice {
+    const { sound, sample } = effectiveBass(s)
+    const key = bassKey(sound, gain, sample)
+    if (bass && bass.soundId !== sound.id) retireBass(at)
+    if (bass) {
+      if (bass.key !== key) {
+        bass.voice.update(sound, gain, at, sample)
+        bass.key = key
+      }
+      return bass.voice
+    }
+    const { ctx, out } = bassContext()
+    bass = { voice: createBassVoice(ctx, out, sound, gain, sample), soundId: sound.id, key }
     return bass.voice
+  }
+
+  // TUNE: the sample looped as an A1 through its own FILTER and GRIT, against two hums
+  let tuning: { id: string; voice: BassVoice; hums: { osc: OscillatorNode; gain: GainNode; level: number }[] } | null = null
+  /** bumped by every tune, play and audition, so a TUNE overtaken while audio unlocks gives up */
+  let tuneGeneration = 0
+  /** TUNE always loops, whatever the sound's ONCE / LOOP */
+  const tuneSound = (s: Song): BassSound => ({ ...effectiveBass(s).sound, loop: true })
+
+  function stopTune(at: number) {
+    if (!tuning) return
+    const { voice, hums } = tuning
+    tuning = null
+    retireVoice(voice, at)
+    for (const h of hums) {
+      h.gain.gain.cancelScheduledValues(at)
+      h.gain.gain.setValueAtTime(h.level, at)
+      h.gain.gain.linearRampToValueAtTime(0, at + 0.01)
+      h.osc.stop(at + 0.02)
+    }
+    setTimeout(() => hums.forEach((h) => h.gain.disconnect()), 1000)
+  }
+
+  function cancelTune() {
+    tuneGeneration++
+    if (tuning) stopTune(Tone.now())
   }
 
   /** Plays bass events that start on this 16th through the one voice. */
@@ -269,8 +329,22 @@ export function createToneEngine(): AudioEngine {
     )
   }
 
+  function stopPlayback() {
+    playing = false
+    generation++
+    transport.stop()
+    transport.position = 0
+    const wasGroove = mode === 'groove'
+    clearSchedule()
+    if (live.size) silenceAll(Tone.now())
+    retireBass(Tone.now())
+    if (wasGroove) Tone.getDraw().cancel(0)
+    emit(null)
+  }
+
   return {
     async play() {
+      cancelTune()
       if (playing) return
       playing = true
       const mine = ++generation
@@ -287,18 +361,7 @@ export function createToneEngine(): AudioEngine {
       else scheduleClick()
       transport.start()
     },
-    stop() {
-      playing = false
-      generation++
-      transport.stop()
-      transport.position = 0
-      const wasGroove = mode === 'groove'
-      clearSchedule()
-      if (live.size) silenceAll(Tone.now())
-      retireBass(Tone.now())
-      if (wasGroove) Tone.getDraw().cancel(0)
-      emit(null)
-    },
+    stop: stopPlayback,
     setTempo(bpm) {
       transport.bpm.value = clampTempo(bpm)
     },
@@ -330,6 +393,9 @@ export function createToneEngine(): AudioEngine {
     },
     setSong(next) {
       song = next
+      // TUNE follows the sound's FILTER and GRIT, and stops when another sound is picked
+      if (tuning && tuning.id !== next.bass.sound.id) cancelTune()
+      else if (tuning) tuning.voice.update(tuneSound(next), next.mix.bass.volume, Tone.now(), bassSample)
       // a bassline written while the click plays (no break): swap to the groove from bar 1
       if (playing && mode === 'click' && hasBassNotes(next)) {
         transport.stop()
@@ -350,6 +416,7 @@ export function createToneEngine(): AudioEngine {
       playRoll(hit, Tone.now(), stepDuration(s.tempo), step.roll)
     },
     async auditionBass(row) {
+      cancelTune()
       await Tone.start()
       const s = song
       if (!s) return
@@ -368,6 +435,44 @@ export function createToneEngine(): AudioEngine {
     },
     setMode(mode) {
       nextMode = mode
+    },
+    setBassSample(next) {
+      bassSample = next
+      // the next 16th (or HEAR) rebuilds or retunes the bass voice; TUNE moves at once
+      if (!tuning) return
+      if (!next || next.id !== tuning.id) cancelTune()
+      else if (song) tuning.voice.update(tuneSound(song), song.mix.bass.volume, Tone.now(), next)
+    },
+    async tune(on) {
+      if (!on) {
+        cancelTune()
+        return
+      }
+      const mine = ++tuneGeneration
+      if (tuning) return
+      await Tone.start()
+      if (mine !== tuneGeneration || tuning) return // stopped, or tuned again, while audio was unlocking
+      const s = song
+      const sample = bassSample
+      if (!s || !sample || sample.id !== s.bass.sound.id) return // 808 SUB is always in tune
+      if (playing) stopPlayback()
+      const { ctx, out } = bassContext()
+      const at = Tone.now()
+      const voice = createBassVoice(ctx, out, tuneSound(s), s.mix.bass.volume, sample)
+      voice.play({ time: 0, end: TUNE_HOLD, midi: TUNE_MIDI, slideFrom: null }, at)
+      const hums = HUMS.map(([freq, level]) => {
+        const osc = ctx.createOscillator()
+        osc.type = 'sine'
+        osc.frequency.value = freq
+        const gain = ctx.createGain()
+        gain.gain.setValueAtTime(0, at)
+        gain.gain.linearRampToValueAtTime(level, at + 0.01)
+        osc.connect(gain)
+        gain.connect(out)
+        osc.start(at)
+        return { osc, gain, level }
+      })
+      tuning = { id: sample.id, voice, hums }
     },
     onEnd(cb) {
       endListeners.add(cb)

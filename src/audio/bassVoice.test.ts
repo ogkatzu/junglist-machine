@@ -337,6 +337,13 @@ describe('sampler voice', () => {
     expect(made.src[1].buffer).toBe(src.buffer)
   })
 
+  test('a new voice for the same sample reuses its seamed copy', () => {
+    const { ctx, made } = fakeCtx(true)
+    const s = smp()
+    for (let k = 0; k < 2; k++) createBassVoice(ctx, ctx.destination, { ...sampleSound, loop: true }, 0.8, s).play(ev(0, 0.5, 33), 0)
+    expect(made.src[1].buffer).toBe(made.src[0].buffer)
+  })
+
   test('ONCE plays once', () => {
     const { ctx, made } = fakeCtx(true)
     const s = smp()

@@ -195,3 +195,21 @@ test('bass and break render together', async () => {
   expect(made[0].sources.length).toBeGreaterThan(0)
   expect(made[0].oscillators.length).toBeGreaterThan(0)
 })
+
+test('renders a sample bass song with the sample voice', async () => {
+  const id = 'c'.repeat(64)
+  const base = withBass(createSong())
+  const s = { ...base, bass: { ...base.bass, sound: { ...base.bass.sound, id } } }
+  const bassSample = { id, buffer: fakeAudioBuffer(new Float32Array(44100)), home: 33, fine: 0 }
+  const { made, makeContext } = setup()
+  await renderWav(s, null, { makeContext, bassSample })
+  expect(made[0].sources).toHaveLength(1)
+  expect(made[0].sources[0].buffer).toBe(bassSample.buffer)
+  expect(made[0].oscillators).toHaveLength(0)
+
+  // without the sample (not decoded, or gone) the song's bass is the 808 SUB
+  const plain = setup()
+  await renderWav(s, null, { makeContext: plain.makeContext })
+  expect(plain.made[0].sources).toHaveLength(0)
+  expect(plain.made[0].oscillators.map((o) => o.type)).toEqual(['sine'])
+})
