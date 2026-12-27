@@ -64,6 +64,20 @@ async function loadFiles(...files: File[]) {
   await act(async () => fireEvent.change(screen.getByLabelText('Choose bass sound files'), { target: { files } }))
 }
 
+/**
+ * Loads one file as DRED BASS and waits until it is lit on screen AND the engine has the song with it.
+ * The DOM commits before the effect that calls engine.setSong, so waiting on the screen alone races.
+ */
+async function loadDred(byte: number): Promise<string> {
+  await loadFiles(file('Dred Bass.wav', byte))
+  const id = await audioId(new Uint8Array([byte, byte, byte]).buffer)
+  await waitFor(() => {
+    expect(lit()).toBe('DRED BASS')
+    expect(lastSong().bass.sound.id).toBe(id)
+  })
+  return id
+}
+
 function nudge(name: string, key: 'ArrowUp' | 'ArrowDown') {
   const f = screen.getByRole('slider', { name })
   fireEvent.keyDown(f, { key })
@@ -76,7 +90,9 @@ test('LOAD adds the files to the list and lights the last one loaded', async () 
   await waitFor(() => expect(lines()).toHaveLength(3))
   expect(lines().map((b) => b.getAttribute('aria-label'))).toEqual(['808 SUB', 'ALPHA SUB', 'ZULU BASS'])
   expect(lit()).toBe('ALPHA SUB')
-  expect(lastSong().bass.sound).toEqual({ id: await audioId(new Uint8Array([2, 2, 2]).buffer), ...SAMPLE_START })
+  const alpha = await audioId(new Uint8Array([2, 2, 2]).buffer)
+  // the engine gets the song in an effect after the screen commits
+  await waitFor(() => expect(lastSong().bass.sound).toEqual({ id: alpha, ...SAMPLE_START }))
   expect(screen.getByText('BASS VOICE · ALPHA SUB')).toBeInTheDocument()
 })
 
@@ -92,8 +108,7 @@ test('a file that is not a sound is skipped, with a line saying so', async () =>
 
 test('a sample keeps its fader moves when you pick 808 SUB and come back', async () => {
   await onBass()
-  await loadFiles(file('Dred Bass.wav', 4))
-  await waitFor(() => expect(lit()).toBe('DRED BASS'))
+  await loadDred(4)
   nudge('GRIT', 'ArrowUp')
   expect(lastSong().bass.sound.grit).toBe(0.13)
   press('808 SUB')
@@ -104,8 +119,7 @@ test('a sample keeps its fader moves when you pick 808 SUB and come back', async
 
 test('undo writes the restored values to last', async () => {
   const store = await onBass()
-  await loadFiles(file('Dred Bass.wav', 5))
-  await waitFor(() => expect(lit()).toBe('DRED BASS'))
+  await loadDred(5)
   nudge('TAIL', 'ArrowUp')
   await waitFor(async () => expect((await store.listBassSounds())[0].last.tail).toBe(0.67))
   press('UNDO')
@@ -127,7 +141,7 @@ test("a song whose sample is gone shows 808 SUB lit and says so; an edit makes i
   expect(await screen.findByText("THIS SONG'S SAMPLE IS GONE: PLAYING 808 SUB")).toBeInTheDocument()
   expect(lit()).toBe('808 SUB')
   expect(screen.getByRole('slider', { name: 'GRIT' })).toHaveAttribute('aria-valuenow', '31')
-  expect(lastSong().bass.sound.id).toBe(gone)
+  await waitFor(() => expect(lastSong().bass.sound.id).toBe(gone))
   nudge('GRIT', 'ArrowUp')
   expect(lastSong().bass.sound).toEqual({ id: SUB_808, ...SUB_808_START, grit: 0.32 })
   expect(screen.queryByText("THIS SONG'S SAMPLE IS GONE: PLAYING 808 SUB")).toBeNull()
@@ -138,9 +152,7 @@ test("a song whose sample is gone shows 808 SUB lit and says so; an edit makes i
 
 test('REMOVE takes the sample off the list after SURE?, and the song keeps its id', async () => {
   const store = await onBass()
-  await loadFiles(file('Dred Bass.wav', 6))
-  await waitFor(() => expect(lit()).toBe('DRED BASS'))
-  const id = lastSong().bass.sound.id
+  const id = await loadDred(6)
   press('REMOVE')
   await act(async () => press('SURE?'))
   await waitFor(() => expect(lines()).toHaveLength(1))
@@ -151,9 +163,7 @@ test('REMOVE takes the sample off the list after SURE?, and the song keeps its i
 
 test('TUNE starts tuning and START stops it; the engine gets the sample first', async () => {
   await onBass()
-  await loadFiles(file('Dred Bass.wav', 7))
-  await waitFor(() => expect(lit()).toBe('DRED BASS'))
-  const id = lastSong().bass.sound.id
+  const id = await loadDred(7)
   await act(async () => press('TUNE'))
   await waitFor(() => expect(fake.tune).toHaveBeenCalledWith(true))
   expect(fake.setBassSample).toHaveBeenCalledWith(expect.objectContaining({ id }))
@@ -166,8 +176,7 @@ test('TUNE starts tuning and START stops it; the engine gets the sample first', 
 
 test('TUNE stops on picking another sound and on leaving the BASS screen', async () => {
   await onBass()
-  await loadFiles(file('Dred Bass.wav', 8))
-  await waitFor(() => expect(lit()).toBe('DRED BASS'))
+  await loadDred(8)
   await act(async () => press('TUNE'))
   await waitFor(() => expect(fake.tune).toHaveBeenCalledWith(true))
   press('808 SUB')
@@ -181,8 +190,7 @@ test('TUNE stops on picking another sound and on leaving the BASS screen', async
 
 test('LOWER moves the home note, saved in the library', async () => {
   const store = await onBass()
-  await loadFiles(file('Dred Bass.wav', 9))
-  await waitFor(() => expect(lit()).toBe('DRED BASS'))
+  await loadDred(9)
   const home = (await store.listBassSounds())[0].home
   press('LOWER')
   await waitFor(async () => expect((await store.listBassSounds())[0].home).toBe(home - 1))
@@ -190,9 +198,7 @@ test('LOWER moves the home note, saved in the library', async () => {
 
 test('RENDER passes the sample to the WAV', async () => {
   await onBass()
-  await loadFiles(file('Dred Bass.wav', 10))
-  await waitFor(() => expect(lit()).toBe('DRED BASS'))
-  const id = lastSong().bass.sound.id
+  const id = await loadDred(10)
   press('ROLLER')
   press('EXPORT')
   fake.render.mockResolvedValue({ wav: new ArrayBuffer(10), range: { kind: 'pattern', pattern: 'A', bars: 2, seconds: 5.6 }, seconds: 5.7 })
@@ -203,14 +209,13 @@ test('RENDER passes the sample to the WAV', async () => {
 
 test('EXPORT FILE carries the song\'s sample', async () => {
   await onBass()
-  await loadFiles(file('Dred Bass.wav', 11))
-  await waitFor(() => expect(lit()).toBe('DRED BASS'))
+  const id = await loadDred(11)
   fireEvent.click(screen.getByRole('button', { name: /^Projects: / }))
   fireEvent.click(await screen.findByRole('button', { name: 'EXPORT FILE' }))
   fireEvent.keyDown(screen.getByRole('textbox', { name: 'Export file name' }), { key: 'Enter' })
   await waitFor(() => expect(fake.download).toHaveBeenCalled())
   const out = await decodeProject(await (fake.download.mock.calls[0][0] as Blob).text())
-  expect(out.bassSample).toMatchObject({ name: 'DRED BASS', id: lastSong().bass.sound.id })
+  expect(out.bassSample).toMatchObject({ name: 'DRED BASS', id })
   expect(new Uint8Array(out.bassSample!.bytes)).toEqual(new Uint8Array([11, 11, 11]))
 })
 
@@ -230,8 +235,7 @@ test('IMPORT FILE adds the file\'s sample to the list', async () => {
 
 test('TUNE while the song plays stops the song first', async () => {
   await onBass()
-  await loadFiles(file('Dred Bass.wav', 13))
-  await waitFor(() => expect(lit()).toBe('DRED BASS'))
+  await loadDred(13)
   await act(async () => press('Play'))
   expect(fake.play).toHaveBeenCalled()
   await act(async () => press('TUNE'))
