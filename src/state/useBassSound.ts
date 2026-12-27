@@ -10,7 +10,9 @@ import { missingSample, useBassLibrary, type BassLibrary } from './useBassLibrar
 
 export const GONE_NOTICE = "THIS SONG'S SAMPLE IS GONE: PLAYING 808 SUB"
 const skippedNotice = (n: number) => `${n} ${n === 1 ? 'FILE' : 'FILES'} SKIPPED: NOT A SOUND OR TOO LONG`
-const duplicatesNotice = (n: number) => `${n} ALREADY IN THE LIST`
+const duplicatesNotice = (n: number) => `${n} ALREADY LOADED`
+// both at once: short enough to fit the list header
+const bothNotice = (duplicates: number, skipped: number) => `${duplicates} ALREADY LOADED · ${skipped} NOT A SOUND OR TOO LONG`
 
 export interface BassSoundControls {
   lib: BassLibrary
@@ -128,8 +130,9 @@ export function useBassSound({
   async function load(files: File[]) {
     setNotice(null)
     const { added, skipped, duplicates } = await lib.load(files)
-    const lines = [duplicates > 0 && duplicatesNotice(duplicates), skipped > 0 && skippedNotice(skipped)].filter(Boolean)
-    if (lines.length) setNotice(lines.join(' · '))
+    if (duplicates > 0 && skipped > 0) setNotice(bothNotice(duplicates, skipped))
+    else if (duplicates > 0) setNotice(duplicatesNotice(duplicates))
+    else if (skipped > 0) setNotice(skippedNotice(skipped))
     if (added) {
       setTuningId(null)
       // a new sample starts from the start settings

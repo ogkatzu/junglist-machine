@@ -249,9 +249,9 @@ test('a file already in the list says so, apart from files that are not sounds',
   await loadDred(14)
   fake.decode.mockRejectedValueOnce(new Error('not audio'))
   await loadFiles(file('Dred Bass.wav', 14), file('junk.wav', 15))
-  expect(await screen.findByText('1 ALREADY IN THE LIST · 1 FILE SKIPPED: NOT A SOUND OR TOO LONG')).toBeInTheDocument()
+  expect(await screen.findByText('1 ALREADY LOADED · 1 NOT A SOUND OR TOO LONG')).toBeInTheDocument()
   await loadFiles(file('Dred Bass.wav', 14))
-  expect(await screen.findByText('1 ALREADY IN THE LIST')).toBeInTheDocument()
+  expect(await screen.findByText('1 ALREADY LOADED')).toBeInTheDocument()
 })
 
 /** DRED in the library, last left with GRIT at 0.5; ONE (open last) and TWO both use it with other faders. */
