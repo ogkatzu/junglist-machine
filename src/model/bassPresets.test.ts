@@ -1,4 +1,4 @@
-import { BASS_SOUND_IDS, BASS_SOUNDS, LINE_IDS, LINE_LABELS, linePattern } from './bassPresets'
+import { LINE_IDS, LINE_LABELS, linePattern } from './bassPresets'
 import type { PatternBars } from './pattern'
 
 const BARS: PatternBars[] = [1, 2, 4]
@@ -37,12 +37,5 @@ describe('LINE presets', () => {
   })
   test('labels', () => {
     expect(LINE_IDS.map((i) => LINE_LABELS[i])).toEqual(['ROLLER', 'HALF', 'OFFBEAT', 'DRIFT'])
-  })
-})
-
-describe('SOUND presets', () => {
-  test('one sound for now: the 808 sub, tuned in the sound lab (GRIT 2.5, TAIL 0.25 s, GLIDE 0.12 s)', () => {
-    expect(BASS_SOUND_IDS).toEqual(['808-sub'])
-    expect(BASS_SOUNDS['808-sub']).toEqual({ label: '808 SUB', grit: 0.31, tail: 0.41, glide: 0.43 })
   })
 })

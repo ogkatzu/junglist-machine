@@ -24,7 +24,8 @@ function fakeParam(log: [string, number, number][]) {
 /** What a fake offline render was asked to play. */
 export interface FakeSource {
   buffer: AudioBuffer | null
-  playbackRate: { value: number }
+  playbackRate: { value: number; log: [string, number, number][] }
+  loop?: boolean
   starts: number[][]
   stops: number[]
   gain: [string, number, number][]
@@ -56,9 +57,10 @@ export class FakeOfflineContext {
     return { numberOfChannels: channels, length, sampleRate, duration: length / sampleRate, getChannelData: (c: number) => data[c] } as unknown as AudioBuffer
   }
   createBufferSource() {
+    const rate: [string, number, number][] = []
     const src: FakeSource & Record<string, unknown> = {
       buffer: null,
-      playbackRate: { value: 1 },
+      playbackRate: { ...fakeParam(rate), value: 1, log: rate },
       starts: [],
       stops: [],
       gain: [],
@@ -107,8 +109,12 @@ export class FakeOfflineContext {
   createWaveShaper() {
     return { curve: null as Float32Array | null, oversample: 'none', connect: (n: unknown) => n, disconnect: () => {} }
   }
+  /** filters the sampler voice made: one per voice */
+  filters: { frequency: { value: number } }[] = []
   createBiquadFilter() {
-    return { type: 'lowpass', frequency: fakeParam([]), Q: fakeParam([]), connect: (n: unknown) => n, disconnect: () => {} }
+    const f = { type: 'lowpass', frequency: fakeParam([]), Q: fakeParam([]), connect: (n: unknown) => n, disconnect: () => {} }
+    this.filters.push(f)
+    return f
   }
   suspend(time: number): Promise<void> {
     this.suspends.push(time)

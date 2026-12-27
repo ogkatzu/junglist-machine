@@ -16,6 +16,7 @@ import { LinePanel } from './ui/panel/LinePanel'
 import { useAutosave } from './state/useAutosave'
 import { NAME_MAX } from './state/songReducer'
 import { useSong } from './state/useSong'
+import { useBassSound } from './state/useBassSound'
 import { ProjectsPanel } from './ui/panel/ProjectsPanel'
 import { HelpPanel } from './ui/panel/HelpPanel'
 import { ShowMe } from './ui/panel/ShowMe'
@@ -112,6 +113,9 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   // ARRANGE: the lane PATTERN and BARS act on
   const [arrangeLane, setArrangeLane] = useState<Lane>('break')
   const zoom = usePanelZoom()
+  const bass = useBassSound({ engine, store, project: projectId, song, dispatch, onBassScreen: view === 'bass' })
+  // counts START presses, so one still waiting for its bass sample gives up after STOP or a newer START
+  const playSeq = useRef(0)
 
   const buffer = song.break ? (buffers.get(breakKey(song.break)) ?? null) : null
   // what was typed holds until the project is renamed or another one opens
@@ -293,7 +297,15 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     holdBassBar()
     dispatch({ type: 'addBassNote', start, row })
     setBassSelected(next.notes.findIndex((n) => n.start === start))
-    if (!isPlaying) void engine.auditionBass(row)
+    if (!isPlaying) void hearBass(row)
+  }
+
+  /** Plays a row's note in the song's bass sound, once its sample (if it has one) is ready. TUNE stops. */
+  async function hearBass(row: number) {
+    bass.stopTune()
+    const waiting = bass.prepare()
+    if (waiting) await waiting
+    await engine.auditionBass(row)
   }
 
   function showBar(b: number) {
@@ -315,18 +327,29 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     if (view === 'arrange' && lastPaintedBar(song.arrangement) < 0) return setArrangeHelp('Paint some bars with A, B or C first.')
     // on EXPORT, Space plays what RENDER would: the song if anything is arranged, else the pattern
     const songMode = view === 'arrange' || (view === 'export' && lastPaintedBar(song.arrangement) >= 0)
-    engine.setMode(songMode ? 'song' : 'pattern')
-    setFollow(true)
-    setIsPlaying(true)
-    engine.play().catch(() => setIsPlaying(false)) // audio refused to start
+    bass.stopTune()
+    const token = ++playSeq.current
+    const start = () => {
+      if (token !== playSeq.current) return // stopped, or started again, while the bass sample loaded
+      engine.setMode(songMode ? 'song' : 'pattern')
+      setFollow(true)
+      setIsPlaying(true)
+      engine.play().catch(() => setIsPlaying(false)) // audio refused to start
+    }
+    // a song on a library sample never starts on 808 SUB while the sample loads
+    const waiting = bass.prepare()
+    if (waiting) void waiting.then(start)
+    else start()
   }
   function stop() {
+    playSeq.current++
     engine.stop()
     setIsPlaying(false)
   }
 
   function showView(v: View) {
     if (v === view) return
+    playSeq.current++
     if (isPlaying) stop()
     setArrangeHelp(null)
     setView(v)
@@ -443,7 +466,10 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     setProgress(0)
     setExportError(null)
     try {
-      const r = await renderWav(snapshot, buffer, { signal: ctl.signal, onProgress: setProgress })
+      const waiting = bass.prepare()
+      const bassSample = waiting ? await waiting : null
+      if (ctl.signal.aborted) return
+      const r = await renderWav(snapshot, buffer, { signal: ctl.signal, onProgress: setProgress, bassSample })
       if (ctl.signal.aborted || r.range.kind === 'none') return
       downloadBlob(new Blob([r.wav], { type: 'audio/wav' }), file)
       setLastExport({ file, kind: r.range.kind, seconds: r.seconds, bytes: r.wav.byteLength, at: new Date() })
@@ -461,14 +487,15 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
     const id = song.break?.id
     let audio = id ? (audioFiles.current.get(id) ?? null) : null
     if (id && !audio && store) audio = await store.getAudio(id).catch(() => null)
-    downloadBlob(new Blob([encodeProject(song, audio)], { type: 'application/json' }), `${safeFileName(name, song.name)}.jungle`)
+    const bassSample = await bass.fileSample()
+    downloadBlob(new Blob([encodeProject(song, audio, bassSample)], { type: 'application/json' }), `${safeFileName(name, song.name)}.jungle`)
   }
 
   async function importProject(file: File) {
     setPanelMsg(null)
     try {
       if (file.size > 80 * 1024 * 1024) throw new ProjectFileError('That project file is too big.')
-      const { song: opened, audio } = await decodeProject(await file.text())
+      const { song: opened, audio, bassSample } = await decodeProject(await file.text())
       if (audio) {
         const decoded = await decodeBreakBytes(audio.bytes, (b) => engine.decode(b)).catch(() => {
           throw new ProjectFileError("The break in that project file isn't audio we can read.")
@@ -476,6 +503,8 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
         audioFiles.current.set(audio.id, { bytes: audio.bytes, type: audio.type })
         setBuffers((m) => new Map(m).set(audio.id, decoded))
       }
+      // into the library before the song opens, so it never shows as gone; if it can't be kept, it is
+      if (bassSample) await bass.lib.importSample(bassSample, opened.bass.sound).catch(() => {})
       flush()
       const id = newProjectId()
       // a failed write leaves it to autosave, which retries and says NOT SAVED if it fails again
@@ -518,10 +547,19 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
         <Header projectName={song.name} saveStatus={saveStatus} onProjects={openPanel} view={view} onView={showView} helpOpen={helpOpen} onHelp={() => (helpOpen ? setHelpOpen(false) : openHelp())} />
         {view === 'bass' ? (
           <BassSection
-            sound={song.bass.sound}
-            keyLabel={`${song.key.root} ${SCALE_WORD[song.key.scale]}`}
-            dispatch={dispatch}
-            onHear={() => void engine.auditionBass(bassSel !== null ? bassPattern.notes[bassSel].row : 0)}
+            sound={bass.shown}
+            records={bass.lib.records}
+            notice={bass.notice}
+            tuning={bass.tuning}
+            dispatch={bass.edit}
+            onAnyPress={bass.clearNotice}
+            onHear={() => void hearBass(bassSel !== null ? bassPattern.notes[bassSel].row : 0)}
+            onPick={bass.pick}
+            onLoad={(files) => void bass.load(files)}
+            onRemove={(id) => void bass.remove(id)}
+            onTune={() => void bass.toggleTune(() => isPlaying && stop())}
+            onNote={bass.note}
+            onFine={bass.fine}
           />
         ) : (
         <section className="rowA">
@@ -578,7 +616,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
         </section>
         )}
         {view === 'bass' || (view === 'arrange' && arrangeLane === 'bass') ? (
-          <TransportRow tempo={song.tempo} swing={song.swing} current={song.bass.current} bars={bassPattern.bars} canUndo={canUndo} canRedo={canRedo} dispatch={bassDispatch} vary={false}>
+          <TransportRow tempo={song.tempo} swing={song.swing} current={song.bass.current} bars={bassPattern.bars} canUndo={canUndo} canRedo={canRedo} dispatch={bassDispatch} vary={false} keyLabel={view === 'bass' ? `${song.key.root} ${SCALE_WORD[song.key.scale]}` : undefined}>
             {view === 'bass' && <LinePanel current={bassPattern.line ?? null} onPick={(id) => dispatch({ type: 'bassLine', id })} />}
           </TransportRow>
         ) : (

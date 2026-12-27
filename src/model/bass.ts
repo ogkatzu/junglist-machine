@@ -1,8 +1,8 @@
 import { STEPS_PER_BAR, type PatternBars, type PatternId } from './pattern'
 import type { NoteName, ScaleName } from './song'
 
-/** One sound for now (picked by ear in the sound lab, 2026-12-21); more come with bass samples. */
-export type BassSoundId = '808-sub'
+/** The built-in sound's id; a library sample's id is the SHA-256 of its bytes. */
+export const SUB_808 = '808-sub'
 export type LineId = 'roller' | 'half' | 'offbeat' | 'drift'
 
 /** Rows on the note screen: the home note, the next six scale notes, home an octave up. */
@@ -27,14 +27,33 @@ export interface BassPattern {
   line?: LineId
 }
 
-export interface BassSound {
-  preset: BassSoundId
+export interface BassValues {
   /** 0 = clean, 1 = dirty (saturation) */
   grit: number
+  /** 0 = dark, 1 = bright (low-pass; 1 is fully open) */
+  filter: number
   /** 0 = short, 1 = long (how long a note rings after it ends) */
   tail: number
   /** 0 = quick, 1 = slow (slide time) */
   glide: number
+  /** a sample plays once (false) or loops while the note is held (true); ignored by 808 SUB */
+  loop: boolean
+}
+
+export interface BassSound extends BassValues {
+  /** SUB_808 or a library sample's SHA-256 */
+  id: string
+}
+
+/** 808 SUB as picked by ear in the sound lab (GRIT 2.5, TAIL 0.25 s, GLIDE 0.12 s). */
+export const SUB_808_START: BassValues = { grit: 0.31, filter: 1, tail: 0.41, glide: 0.26, loop: false }
+export const SAMPLE_START: BassValues = { grit: 0.12, filter: 0.9, tail: 0.66, glide: 0.74, loop: false }
+
+export const isSampleId = (id: string): boolean => /^[0-9a-f]{64}$/.test(id)
+
+/** What the voice plays: the sound itself, or 808 SUB's start settings when its sample isn't available. */
+export function voiceSound(sound: BassSound, sampleAvailable: boolean): BassSound {
+  return sound.id === SUB_808 || sampleAvailable ? sound : { id: SUB_808, ...SUB_808_START }
 }
 
 export interface Bass {
@@ -68,7 +87,7 @@ export function emptyBassPattern(bars: PatternBars = 2): BassPattern {
 
 export function defaultBass(): Bass {
   return {
-    sound: { preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.43 },
+    sound: { id: SUB_808, ...SUB_808_START },
     patterns: { A: emptyBassPattern(), B: emptyBassPattern(), C: emptyBassPattern() },
     current: 'A',
   }

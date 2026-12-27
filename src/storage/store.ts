@@ -1,4 +1,5 @@
-import { sanitizeSong } from '../model/sanitize'
+import { sortRecords, type BassRecord } from '../model/bassLibrary'
+import { sanitizeBassRecord, sanitizeSong } from '../model/sanitize'
 import type { Song } from '../model/song'
 
 export interface ProjectMeta {
@@ -27,6 +28,11 @@ export interface ProjectStore {
   getAudio(id: string): Promise<StoredAudio | null>
   getLast(): Promise<string | null>
   setLast(id: string): Promise<void>
+  /** the bass library, checked by sanitizeBassRecord and sorted A–Z */
+  listBassSounds(): Promise<BassRecord[]>
+  putBassSound(r: BassRecord): Promise<void>
+  /** deletes the record and its audio, unless a project's break uses that audio */
+  removeBassSound(id: string): Promise<void>
 }
 
 export interface StoredProject extends ProjectMeta {
@@ -37,9 +43,9 @@ export const newProjectId = (): string => crypto.randomUUID()
 
 export const byNewest = (a: ProjectMeta, b: ProjectMeta) => b.updatedAt - a.updatedAt
 
-/** Audio ids that no project in `projects` uses any more. */
-export function unusedAudio(audioIds: string[], projects: StoredProject[]): string[] {
-  const used = new Set(projects.map((p) => p.song.break?.id).filter(Boolean))
+/** Audio ids that no project in `projects` and no library record uses any more. */
+export function unusedAudio(audioIds: string[], projects: StoredProject[], libraryIds: string[]): string[] {
+  const used = new Set<string | undefined>([...projects.map((p) => p.song.break?.id), ...libraryIds])
   return audioIds.filter((id) => !used.has(id))
 }
 
@@ -47,6 +53,7 @@ export function unusedAudio(audioIds: string[], projects: StoredProject[]): stri
 export function memoryStore(): ProjectStore {
   const projects = new Map<string, StoredProject>()
   const audio = new Map<string, StoredAudio>()
+  const library = new Map<string, BassRecord>()
   let last: string | null = null
   return {
     async list() {
@@ -61,7 +68,7 @@ export function memoryStore(): ProjectStore {
     },
     async remove(id) {
       projects.delete(id)
-      for (const a of unusedAudio([...audio.keys()], [...projects.values()])) audio.delete(a)
+      for (const a of unusedAudio([...audio.keys()], [...projects.values()], [...library.keys()])) audio.delete(a)
     },
     async putAudio(id, bytes, type) {
       audio.set(id, { bytes: bytes.slice(0), type })
@@ -75,6 +82,17 @@ export function memoryStore(): ProjectStore {
     },
     async setLast(id) {
       last = id
+    },
+    async listBassSounds() {
+      return sortRecords([...library.values()].map((r) => sanitizeBassRecord(structuredClone(r))).filter((r): r is BassRecord => r !== null))
+    },
+    async putBassSound(r) {
+      library.set(r.id, structuredClone(r))
+    },
+    async removeBassSound(id) {
+      library.delete(id)
+      const inUse = [...projects.values()].some((p) => p.song.break?.id === id)
+      if (!inUse) audio.delete(id)
     },
   }
 }

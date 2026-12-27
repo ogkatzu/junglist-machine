@@ -40,3 +40,43 @@ test('a file over 80 MB is refused without reading it', async () => {
   const huge = { length: 81 * 1024 * 1024 } as string
   await expect(decodeProject(huge)).rejects.toThrow('That project file is too big.')
 })
+
+describe('bass sample in a project file', () => {
+  const sample = () => ({ name: 'DRED BASS', home: 36, fine: -20, bytes: new Uint8Array([1, 2, 3, 250, 9]).buffer, type: 'audio/wav' })
+  const withSample = async () => {
+    const id = await audioId(sample().bytes)
+    return { ...song(), bass: { ...song().bass, sound: { ...song().bass.sound, id } } }
+  }
+
+  test('round trip keeps bytes, name, home and fine, and the song points at the sample', async () => {
+    const s = sample()
+    const out = await decodeProject(encodeProject(song(), audio(), s))
+    const id = await audioId(s.bytes)
+    expect(out.bassSample).toMatchObject({ id, name: 'DRED BASS', home: 36, fine: -20, type: 'audio/wav' })
+    expect(new Uint8Array(out.bassSample!.bytes)).toEqual(new Uint8Array(s.bytes))
+    expect(out.song.bass.sound.id).toBe(id)
+  })
+
+  test('old file without bassSample opens', async () => {
+    const out = await decodeProject(encodeProject(song(), audio()))
+    expect(out.bassSample).toBeNull()
+    expect(out.song.bass).toEqual(song().bass)
+  })
+
+  test('damaged bassSample still opens the song', async () => {
+    const base = JSON.parse(encodeProject(await withSample(), audio()))
+    const id = base.song.bass.sound.id
+    for (const bad of [{ name: 'X', home: 36, fine: 0, type: 'audio/wav', base64: '%%%' }, { name: 'X', base64: 5 }, 'junk', 7, []]) {
+      const out = await decodeProject(JSON.stringify({ ...base, bassSample: bad }))
+      expect(out.bassSample).toBeNull()
+      expect(out.song.bass.sound.id).toBe(id)
+    }
+  })
+
+  test('name, home and fine are cleaned the same way as the library does', async () => {
+    const base = JSON.parse(encodeProject(song(), null, sample()))
+    base.bassSample = { ...base.bassSample, name: '  ', home: 999, fine: 33, type: 5 }
+    const out = await decodeProject(JSON.stringify(base))
+    expect(out.bassSample).toMatchObject({ name: 'BASS SAMPLE', home: 60, fine: 30, type: 'audio/wav' })
+  })
+})

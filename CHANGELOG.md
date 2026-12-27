@@ -6,6 +6,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27 — Bass library
+
+### Added
+- On the BASS screen, SOUND is now a list: 808 SUB, plus your own bass sounds. Press **LOAD** and pick a file, or many at once (to load a whole folder, select all its files). Your sounds stay in the browser and are there in every song.
+- **REMOVE** takes a sound out of the list. Press it twice to be sure.
+- **TUNE**: press it to hear your sample with a hum on A, then move it with NOTE LOWER and HIGHER and with FINE until the two match. You do this once for each sound, and it is kept in every song. There is an automatic first guess to start from.
+- Each sound has its own faders: GRIT, FILTER (new, DARK to BRIGHT), TAIL and GLIDE, plus LONG NOTES ONCE or LOOP for how a held note plays the sample.
+- SLIDE bends your sample, the same as it bends 808 SUB.
+- The WAV you export sounds the same as playback.
+- A `.jungle` project file now carries the bass sample its song uses, so a friend can open it and hear the same bass. Don't share files that hold samples you aren't allowed to pass on.
+
+### Changed
+- GLIDE reaches slower slides than before. Old songs sound the same.
+- On the BASS screen the KEY readout moved up to the tempo row.
+- If a song's sample is gone, it plays 808 SUB until you load the same file again.
+- Old saves and project files open and sound the same as before.
+
 ## [0.8.0] - 2026-12-18 — Bass
 
 ### Added

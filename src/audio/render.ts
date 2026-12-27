@@ -1,7 +1,8 @@
 import { renderRange, type RenderRange } from '../model/renderRange'
 import type { Song } from '../model/song'
 import { laneGain, planBass, planRange } from './planner'
-import { createBassVoice } from './bassVoice'
+import { createBassVoice, type BassSample } from './bassVoice'
+import { SUB_808, voiceSound } from '../model/bass'
 import { encodeWav, normalize } from './wav'
 
 export type OfflineFactory = (channels: number, length: number, sampleRate: number) => OfflineAudioContext
@@ -28,12 +29,18 @@ function reversedCopy(ctx: OfflineAudioContext, buffer: AudioBuffer): AudioBuffe
 
 /**
  * Renders what EXPORT shows (song, loop or pattern) faster than real time to a 44.1 kHz 16-bit stereo WAV:
- * the break (when one is loaded) and the bass, each at its lane's level.
+ * the break (when one is loaded) and the bass, each at its lane's level. The bass plays `bassSample`
+ * when it is the song's sound, as it does live; without it, 808 SUB.
  */
 export async function renderWav(
   song: Song,
   buffer: AudioBuffer | null,
-  opts: { onProgress?(segments: number): void; signal?: AbortSignal; makeContext?: OfflineFactory } = {},
+  opts: {
+    onProgress?(segments: number): void
+    signal?: AbortSignal
+    makeContext?: OfflineFactory
+    bassSample?: BassSample | null
+  } = {},
 ): Promise<{ wav: ArrayBuffer; range: RenderRange; seconds: number }> {
   const range = renderRange(song)
   if (range.kind === 'none') throw new Error('nothing to render')
@@ -68,7 +75,9 @@ export async function renderWav(
   }
 
   if (bassPlan.length) {
-    const voice = createBassVoice(ctx, ctx.destination, song.bass.sound, laneGain(song, 'bass'))
+    const sample = opts.bassSample ?? null
+    const sound = voiceSound(song.bass.sound, sample !== null && sample.id === song.bass.sound.id)
+    const voice = createBassVoice(ctx, ctx.destination, sound, laneGain(song, 'bass'), sound.id === SUB_808 ? null : sample)
     for (const e of bassPlan) voice.play(e, 0)
   }
 

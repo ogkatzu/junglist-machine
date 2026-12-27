@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react'
 import { chopEqual, type Slice } from '../model/breakInfo'
 import { createSong } from '../model/song'
+import { SAMPLE_START, SUB_808_START } from '../model/bass'
 import { originalOrderPattern } from '../model/pattern'
 import { dealGroove } from '../model/grooves'
 import { mulberry32 } from '../model/vary'
@@ -354,13 +355,48 @@ describe('bass and lane mix actions', () => {
     expect(bassA(s).notes.some((n) => n.start >= 48)).toBe(true)
   })
 
-  test('bassSound loads a preset; setBassSound moves one fader, clamped and rounded', () => {
-    let s = applySongAction(run({ type: 'setBassSound', patch: { grit: 0.9 } }), { type: 'bassSound', id: '808-sub' })
-    expect(s.bass.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 0.41, glide: 0.43 })
-    s = applySongAction(s, { type: 'setBassSound', patch: { tail: 1.7, glide: 0.333 } })
-    expect(s.bass.sound).toEqual({ preset: '808-sub', grit: 0.31, tail: 1, glide: 0.33 })
+  test('setBassSound moves faders, clamped and rounded; filter and loop too', () => {
+    let s = run({ type: 'setBassSound', patch: { grit: 0.9 } })
+    s = applySongAction(s, { type: 'setBassSound', patch: { tail: 1.7, glide: 0.333, filter: 0.456, loop: true } })
+    expect(s.bass.sound).toEqual({ id: '808-sub', grit: 0.9, filter: 0.46, tail: 1, glide: 0.33, loop: true })
     expect(applySongAction(s, { type: 'setBassSound', patch: { tail: 1 } })).toBe(s)
-    expect(applySongAction(s, { type: 'bassSound', id: '808-sub' }).bass.sound.tail).toBe(0.41)
+  })
+
+  test('bassSound sets id and values, and is a no-op for the same id', () => {
+    const id = 'b'.repeat(64)
+    const values = { grit: 0.2, filter: 0.5, tail: 0.6, glide: 0.7, loop: true }
+    const s = run({ type: 'bassSound', id, values })
+    expect(s.bass.sound).toEqual({ id, ...values })
+    expect(applySongAction(s, { type: 'bassSound', id, values: { ...values, grit: 0.9 } })).toBe(s)
+    expect(applySongAction(s, { type: 'bassSound', id: '808-sub', values: SUB_808_START }).bass.sound).toEqual({ id: '808-sub', ...SUB_808_START })
+  })
+
+  test('resetBassSound restores the start settings for the current sound', () => {
+    const id = 'c'.repeat(64)
+    let s = run({ type: 'bassSound', id, values: { grit: 1, filter: 0, tail: 0, glide: 1, loop: true } })
+    expect(applySongAction(s, { type: 'resetBassSound' }).bass.sound).toEqual({ id, ...SAMPLE_START })
+    s = run({ type: 'setBassSound', patch: { grit: 0.9, loop: true } })
+    expect(applySongAction(s, { type: 'resetBassSound' }).bass.sound).toEqual({ id: '808-sub', ...SUB_808_START })
+  })
+
+  test('bass sound edits are undoable', () => {
+    const id = 'd'.repeat(64)
+    const h = [
+      { type: 'bassSound', id, values: SAMPLE_START },
+      { type: 'setBassSound', patch: { grit: 0.9 } },
+      { type: 'resetBassSound' },
+    ] as const
+    let state = initHistory(createSong('t'))
+    const seen = [state.present.bass.sound]
+    for (const a of h) {
+      state = songReducer(state, a)
+      seen.push(state.present.bass.sound)
+    }
+    expect(seen[3]).toEqual({ id, ...SAMPLE_START })
+    for (let i = 2; i >= 0; i--) {
+      state = songReducer(state, { type: 'undo' })
+      expect(state.present.bass.sound).toEqual(seen[i])
+    }
   })
 
   test('paintBassBars and clearBassBars use the bass row and the current bass pattern', () => {
