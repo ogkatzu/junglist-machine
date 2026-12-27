@@ -130,10 +130,19 @@ function bassSoundFrom(sound: Rec): BassSound {
   }
 }
 
+/** A bass sample's name, home note and tuning from untrusted data. An unusable name comes back as ''. */
+export function sanitizeBassTuning(raw: Record<string, unknown>): { name: string; home: number; fine: number } {
+  return {
+    name: typeof raw.name === 'string' ? raw.name.trim().slice(0, BASS_NAME_MAX).trim() : '',
+    home: num(raw.home) ? clamp(Math.round(raw.home), HOME_MIN, HOME_MAX) : HOME_DEFAULT,
+    fine: num(raw.fine) ? clamp(Math.round(raw.fine / FINE_STEP) * FINE_STEP, -FINE_MAX, FINE_MAX) || 0 : 0,
+  }
+}
+
 /** A library record read from IndexedDB: anything damaged is dropped, anything missing gets a safe value. */
 export function sanitizeBassRecord(raw: unknown): BassRecord | null {
   if (!isRec(raw) || typeof raw.id !== 'string' || !isSampleId(raw.id)) return null
-  const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, BASS_NAME_MAX).trim() : ''
+  const { name, home, fine } = sanitizeBassTuning(raw)
   if (!name) return null
   const last = isRec(raw.last) ? raw.last : {}
   const d = SAMPLE_START
@@ -147,8 +156,8 @@ export function sanitizeBassRecord(raw: unknown): BassRecord | null {
   return {
     id: raw.id,
     name,
-    home: num(raw.home) ? clamp(Math.round(raw.home), HOME_MIN, HOME_MAX) : HOME_DEFAULT,
-    fine: num(raw.fine) ? clamp(Math.round(raw.fine / FINE_STEP) * FINE_STEP, -FINE_MAX, FINE_MAX) || 0 : 0,
+    home,
+    fine,
     last: values,
     addedAt: num(raw.addedAt) ? raw.addedAt : 0,
   }
