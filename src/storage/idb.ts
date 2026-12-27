@@ -1,8 +1,9 @@
-import { sanitizeSong } from '../model/sanitize'
+import { sortRecords, type BassRecord } from '../model/bassLibrary'
+import { sanitizeBassRecord, sanitizeSong } from '../model/sanitize'
 import { byNewest, unusedAudio, type ProjectStore, type StoredAudio, type StoredProject } from './store'
 
 const DB_NAME = 'junglist-machine'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const LAST = 'last'
 
 const done = <T>(req: IDBRequest<T>) =>
@@ -23,9 +24,10 @@ function open(): Promise<IDBDatabase> {
   const req = indexedDB.open(DB_NAME, DB_VERSION)
   req.onupgradeneeded = () => {
     const db = req.result
-    db.createObjectStore('projects', { keyPath: 'id' })
-    db.createObjectStore('audio')
-    db.createObjectStore('meta')
+    if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'id' })
+    if (!db.objectStoreNames.contains('audio')) db.createObjectStore('audio')
+    if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta')
+    if (!db.objectStoreNames.contains('bassSounds')) db.createObjectStore('bassSounds', { keyPath: 'id' })
   }
   return done(req)
 }
@@ -49,13 +51,14 @@ export async function idbStore(): Promise<ProjectStore> {
       await finished(tx)
     },
     async remove(id) {
-      const tx = db.transaction(['projects', 'audio'], 'readwrite')
+      const tx = db.transaction(['projects', 'audio', 'bassSounds'], 'readwrite')
       const projects = tx.objectStore('projects')
       const audio = tx.objectStore('audio')
       projects.delete(id)
       const rest = (await done(projects.getAll())) as StoredProject[]
       const keys = (await done(audio.getAllKeys())) as string[]
-      for (const a of unusedAudio(keys, rest)) audio.delete(a)
+      const libraryIds = (await done(tx.objectStore('bassSounds').getAllKeys())) as string[]
+      for (const a of unusedAudio(keys, rest, libraryIds)) audio.delete(a)
       await finished(tx)
     },
     async putAudio(id, bytes, type) {
@@ -72,6 +75,22 @@ export async function idbStore(): Promise<ProjectStore> {
     async setLast(id) {
       const tx = db.transaction('meta', 'readwrite')
       tx.objectStore('meta').put(id, LAST)
+      await finished(tx)
+    },
+    async listBassSounds() {
+      const all = (await done(store('bassSounds').getAll())) as unknown[]
+      return sortRecords(all.map(sanitizeBassRecord).filter((r): r is BassRecord => r !== null))
+    },
+    async putBassSound(r) {
+      const tx = db.transaction('bassSounds', 'readwrite')
+      tx.objectStore('bassSounds').put(r)
+      await finished(tx)
+    },
+    async removeBassSound(id) {
+      const tx = db.transaction(['projects', 'audio', 'bassSounds'], 'readwrite')
+      tx.objectStore('bassSounds').delete(id)
+      const projects = (await done(tx.objectStore('projects').getAll())) as StoredProject[]
+      if (!projects.some((p) => p.song.break?.id === id)) tx.objectStore('audio').delete(id)
       await finished(tx)
     },
   }
