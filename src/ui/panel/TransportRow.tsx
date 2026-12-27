@@ -7,7 +7,7 @@ import { Led } from './Led'
 const PATTERNS: PatternId[] = ['A', 'B', 'C']
 const BARS: PatternBars[] = [1, 2, 4]
 
-/** Tempo and swing LEDs, pattern and bar keys, Vary and Undo, then whatever follows (the grooves). */
+/** Tempo and swing LEDs, pattern and bar keys, Vary and Undo, then whatever follows (the grooves), and on BASS the KEY. */
 export function TransportRow({
   tempo,
   swing,
@@ -17,6 +17,7 @@ export function TransportRow({
   canRedo,
   dispatch,
   vary = true,
+  keyLabel,
   children,
 }: {
   tempo: number
@@ -28,6 +29,8 @@ export function TransportRow({
   dispatch(a: SongAction): void
   /** VARY re-edits the break pattern: hidden where PATTERN and BARS act on another lane */
   vary?: boolean
+  /** the song's key (e.g. A MINOR): its readout closes the row on the BASS screen */
+  keyLabel?: string
   children?: ReactNode
 }) {
   const pct = Math.round(swing * 100)
@@ -81,6 +84,17 @@ export function TransportRow({
         </div>
       </div>
       {children}
+      {keyLabel && (
+        <div className="grp keygrp">
+          <div className="sect">KEY</div>
+          <div className="bezel keybezel">
+            <div className="screen keyread" data-help="bass-key">
+              <b>{keyLabel}</b>
+              <span>EVERY NOTE FITS THIS KEY</span>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
