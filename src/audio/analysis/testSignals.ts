@@ -80,3 +80,11 @@ export function snareHit(sec: number, amp: number, sr = SR): Float32Array {
   }
   return out
 }
+
+/** A steady sawtooth (-amp to amp) at freq. */
+export function saw(freq: number, sec: number, amp = 0.8, sr = SR): Float32Array {
+  const n = Math.round(sec * sr)
+  const out = new Float32Array(n)
+  for (let i = 0; i < n; i++) out[i] = amp * (2 * ((i * freq) / sr % 1) - 1)
+  return out
+}
