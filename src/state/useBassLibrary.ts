@@ -37,9 +37,9 @@ export function missingSample(sound: BassSound, lib: Pick<BassLibrary, 'ready' |
   return lib.ready && isSampleId(sound.id) && !lib.records.some((r) => r.id === sound.id)
 }
 
-const valuesOf = (v: BassValues): BassValues => ({ grit: v.grit, filter: v.filter, tail: v.tail, glide: v.glide, loop: v.loop })
-const sameValues = (a: BassValues, b: BassValues) =>
-  a.grit === b.grit && a.filter === b.filter && a.tail === b.tail && a.glide === b.glide && a.loop === b.loop
+const VALUE_KEYS = ['grit', 'filter', 'tail', 'glide', 'loop'] as const satisfies readonly (keyof BassValues)[]
+const valuesOf = (v: BassValues): BassValues => Object.fromEntries(VALUE_KEYS.map((k) => [k, v[k]])) as unknown as BassValues
+const sameValues = (a: BassValues, b: BassValues) => VALUE_KEYS.every((k) => a[k] === b[k])
 const clampHome = (m: number) => Math.min(HOME_MAX, Math.max(HOME_MIN, Math.round(m)))
 
 function deferred() {
@@ -57,6 +57,10 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
   const [buffers, setBuffers] = useState<ReadonlyMap<string, AudioBuffer>>(() => new Map())
   const current = useRef<BassRecord[]>([])
   const read = useRef(deferred())
+  // the library list came back from storage (false while reading, or when the read failed)
+  const readOk = useRef(false)
+  // ids being written by load or importSample right now, so two writes never race for one id
+  const adding = useRef(new Set<string>())
   // every decode started (or a load's ready result), by id: never decoded twice
   const decoding = useRef(new Map<string, Promise<AudioBuffer | null>>())
   const made = useRef(new Map<string, BassSample>())
@@ -71,8 +75,13 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
 
   useEffect(() => {
     mounted.current = true
+    const waiting = read.current
     return () => {
       mounted.current = false
+      // a real unmount (not StrictMode's remount): let anything waiting on the read go on
+      queueMicrotask(() => {
+        if (!mounted.current) waiting.resolve()
+      })
     }
   }, [])
 
@@ -91,6 +100,7 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
         // keep anything added while the list was being read
         const ids = new Set(list.map((r) => r.id))
         commit(sortRecords([...list, ...current.current.filter((r) => !ids.has(r.id))]))
+        readOk.current = true
         setReady(true)
       })
       .catch((e) => {
@@ -105,6 +115,20 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
   }, [store, commit])
 
   const find = (id: string) => current.current.find((r) => r.id === id)
+
+  /** Takes an id for writing, or false when it's in the library, being written, or (unread library) in storage. */
+  const claim = useCallback(async (db: ProjectStore, id: string): Promise<boolean> => {
+    if (find(id) || adding.current.has(id)) return false
+    adding.current.add(id)
+    try {
+      // the list never came back: ask storage, so a tuned record is never overwritten
+      if (!readOk.current && (await db.listBassSounds()).some((r) => r.id === id)) throw new Error('already stored')
+      return true
+    } catch {
+      adding.current.delete(id)
+      return false
+    }
+  }, [])
 
   const keep = useCallback((id: string, buffer: AudioBuffer) => {
     if (mounted.current) setBuffers((m) => new Map(m).set(id, buffer))
@@ -146,6 +170,7 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
       if (!r) return null
       const buffer = buffers.get(id)
       if (buffer) return build(r, buffer)
+      // starting the decode during render is on purpose: it runs once per id and sets state only when it lands
       void decodeOnce(id)
       return null
     },
@@ -167,12 +192,17 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
     async (files: File[]) => {
       let added: string | null = null
       let skipped = 0
+      // never judge "already in the library" from a list that hasn't been read
+      await read.current.promise
       for (const file of files) {
+        let claimed: string | null = null
         try {
+          const store = storeRef.current
           if (!store) throw new Error('no storage yet')
           const bytes = await file.arrayBuffer()
           const id = await audioId(bytes)
-          if (find(id)) throw new Error('already in the library')
+          if (!(await claim(store, id))) throw new Error('already in the library')
+          claimed = id
           // decoding may take the bytes over, so it gets a copy
           const buffer = await decodeRef.current(bytes.slice(0))
           if (buffer.duration > MAX_SECONDS) throw new Error('too long')
@@ -192,11 +222,13 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
           added = id
         } catch {
           skipped++
+        } finally {
+          if (claimed) adding.current.delete(claimed)
         }
       }
       return { added, skipped }
     },
-    [store, commit, keep],
+    [commit, keep, claim],
   )
 
   const remove = useCallback(
@@ -245,14 +277,18 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
   const importSample = useCallback(
     async (s: FileBassSample & { id: string }, values: BassValues) => {
       await read.current.promise
-      if (!store || find(s.id)) return
+      const store = storeRef.current
       const r = sanitizeBassRecord({ id: s.id, name: s.name || UNNAMED, home: s.home, fine: s.fine, last: valuesOf(values), addedAt: Date.now() })
-      if (!r) return
-      await store.putAudio(r.id, s.bytes, s.type || 'audio/wav')
-      await store.putBassSound(r)
-      if (!find(r.id)) commit(sortRecords([...current.current, r]))
+      if (!store || !r || !(await claim(store, r.id))) return
+      try {
+        await store.putAudio(r.id, s.bytes, s.type || 'audio/wav')
+        await store.putBassSound(r)
+        commit(sortRecords([...current.current, r]))
+      } finally {
+        adding.current.delete(r.id)
+      }
     },
-    [store, commit],
+    [commit, claim],
   )
 
   return useMemo(
