@@ -16,6 +16,8 @@ import type { BassEvent } from './planner'
  */
 
 const ATTACK = 0.005
+/** a sample note's attack, as in the sample lab (808 SUB keeps ATTACK) */
+const SAMPLE_ATTACK = 0.003
 /** a retriggered note dips to silence this fast before its attack, so nothing clicks */
 const DIP = 0.003
 /** the hardest drive GRIT reaches; the curve is tanh(MAX_DRIVE * x) */
@@ -322,7 +324,7 @@ function createSamplerVoice(
   return {
     play(e, offset) {
       const start = offset + e.time
-      const end = Math.max(start + ATTACK + DIP, offset + e.end)
+      const end = Math.max(start + SAMPLE_ATTACK + DIP, offset + e.end)
       const rate = sampleRate(e.midi, tune)
       live = live.filter((n) => n.stopAt > start)
       if (e.slideFrom !== null && sounding(last, start)) {
@@ -332,11 +334,13 @@ function createSamplerVoice(
         const from = rateAt(n, start)
         n.posAtSince = posAt(n, start)
         hold(r, start, from)
+        // an anchor at the slide, so the bend starts here even when the param had nothing scheduled
+        r.setValueAtTime(from, start)
         r.exponentialRampToValueAtTime(rate, start + glide)
         Object.assign(n, { midi: e.midi, since: start, rateFrom: from, rateTo: rate, bendEnd: start + glide })
         const g = n.gain.gain as Param
         hold(g, start, ampAtNote(n, start))
-        g.linearRampToValueAtTime(1, start + ATTACK)
+        g.linearRampToValueAtTime(1, start + SAMPLE_ATTACK)
         release(n, end)
         return
       }
@@ -356,9 +360,11 @@ function createSamplerVoice(
         src.loopEnd = region.end
       } else src.buffer = buffer
       src.playbackRate.value = rate
+      // scheduled too: a ramp starts from the last event, and with none it starts at schedule time
+      src.playbackRate.setValueAtTime(rate, start)
       const noteGain = ctx.createGain()
       noteGain.gain.setValueAtTime(0, start)
-      noteGain.gain.linearRampToValueAtTime(1, start + ATTACK)
+      noteGain.gain.linearRampToValueAtTime(1, start + SAMPLE_ATTACK)
       src.connect(noteGain)
       noteGain.connect(filter)
       src.start(start, 0)
@@ -390,7 +396,8 @@ function createSamplerVoice(
       if (!nextSample || nextSample.id !== id) return
       if (nextSample.home === tune.home && nextSample.fine === tune.fine) return
       tune = { home: nextSample.home, fine: nextSample.fine }
-      if (!last || at > last.relEnd) return
+      // a note (or its slide) still to come keeps what is scheduled; the next note uses the new tuning
+      if (!last || at > last.relEnd || at < last.since) return
       const n = last
       const rate = sampleRate(n.midi, tune)
       const r = n.src.playbackRate as Param

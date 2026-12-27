@@ -14,6 +14,14 @@ class FakeParam {
   cancelScheduledValues(time: number) { this.calls.push({ fn: 'cancel', value: 0, time }); return this }
   setTargetAtTime(value: number, time: number) { this.calls.push({ fn: 'target', value, time }); return this }
 }
+/** A param with cancelAndHoldAtTime as the Web Audio spec has it: drops events after t, holds the value at t. */
+class HoldParam extends FakeParam {
+  cancelAndHoldAtTime(time: number) {
+    this.calls = this.calls.filter((c) => c.time <= time)
+    this.calls.push({ fn: 'hold', value: 0, time })
+    return this
+  }
+}
 class FakeNode {
   connected: unknown[] = []
   connect(n: unknown) { this.connected.push(n); return n }
@@ -44,16 +52,18 @@ class FakeSource extends FakeNode {
 }
 class FakeFilter extends FakeNode { type = 'lowpass'; Q = new FakeParam(); frequency = new FakeParam() }
 
-function fakeCtx() {
+/** `hold`: params get cancelAndHoldAtTime, as in Chrome (the sampler tests); the 808 tests keep the plain fake */
+function fakeCtx(hold = false) {
+  const param = () => (hold ? new HoldParam() : new FakeParam())
   const made = { osc: [] as FakeOsc[], gain: [] as FakeGain[], shaper: [] as FakeShaper[], src: [] as FakeSource[], filter: [] as FakeFilter[] }
   const ctx = {
     currentTime: 0,
     destination: new FakeNode(),
     createOscillator: () => { const o = new FakeOsc(); made.osc.push(o); return o },
-    createGain: () => { const g = new FakeGain(); made.gain.push(g); return g },
+    createGain: () => { const g = new FakeGain(); g.gain = param(); made.gain.push(g); return g },
     createWaveShaper: () => { const w = new FakeShaper(); made.shaper.push(w); return w },
-    createBufferSource: () => { const s = new FakeSource(); made.src.push(s); return s },
-    createBiquadFilter: () => { const f = new FakeFilter(); made.filter.push(f); return f },
+    createBufferSource: () => { const s = new FakeSource(); s.playbackRate = param(); made.src.push(s); return s },
+    createBiquadFilter: () => { const f = new FakeFilter(); f.frequency = param(); f.Q = param(); made.filter.push(f); return f },
     createBuffer: (channels: number, length: number, rate: number) => {
       const data = Array.from({ length: channels }, () => new Float32Array(length))
       return { numberOfChannels: channels, length, sampleRate: rate, duration: length / rate, getChannelData: (c: number) => data[c] } as unknown as AudioBuffer
@@ -224,19 +234,21 @@ describe('sampler voice', () => {
   })
 
   test('sample note plays at the right rate', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     v.play(ev(0, 0.5, 45), 0)
     expect(made.src).toHaveLength(1)
     expect(made.src[0].playbackRate.value).toBe(2)
+    // also scheduled at the note, so a later bend starts there and not at schedule time
+    expect(made.src[0].playbackRate.calls).toContainEqual({ fn: 'set', value: 2, time: 0 })
     expect(made.src[0].starts[0][0]).toBe(0)
-    const { ctx: c2, made: m2 } = fakeCtx()
+    const { ctx: c2, made: m2 } = fakeCtx(true)
     createBassVoice(c2, c2.destination, sampleSound, 0.8, smp({ home: 30, fine: -20 })).play(ev(0, 0.5, 33), 0)
     expect(m2.src[0].playbackRate.value).toBeCloseTo(2 ** ((33 - 30 + 0.2) / 12), 12)
   })
 
   test('builds no oscillator, and feeds a low-pass with Q 0.7 into the saturation curve', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     expect(made.osc).toHaveLength(0)
     expect(made.filter).toHaveLength(1)
@@ -247,7 +259,7 @@ describe('sampler voice', () => {
   })
 
   test('a new note cuts the last', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     v.play(ev(0, 0.5, 33), 0)
     v.play(ev(0.25, 0.5, 36), 0)
@@ -260,24 +272,28 @@ describe('sampler voice', () => {
   })
 
   test('a note releases over the TAIL, then its source stops', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     v.play(ev(0.1, 0.5, 33), 1)
     const calls = gainOf(made.src[0]).gain.calls
     const attack = calls.find((c) => c.fn === 'linear' && c.value === 1)!
-    expect(attack.time).toBeCloseTo(1.1 + 0.005, 9)
+    expect(attack.time).toBeCloseTo(1.1 + 0.003, 9)
     const release = calls.filter((c) => c.fn === 'linear' && c.value === 0).at(-1)!
     expect(release.time).toBeCloseTo(1.5 + tailSeconds(0.66), 9)
     expect(made.src[0].stops.at(-1)!).toBeGreaterThanOrEqual(release.time)
   })
 
   test('slide bends the sounding source', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     v.play(ev(0, 0.5, 33), 0)
     v.play(ev(0.5, 1, 40, 33), 0)
     expect(made.src).toHaveLength(1)
-    const ramp = made.src[0].playbackRate.calls.find((c) => c.fn === 'exp')!
+    const rate = made.src[0].playbackRate.calls
+    const at = rate.findIndex((c) => c.fn === 'exp')
+    const ramp = rate[at]
+    // the bend starts at the slide, from the rate the note is playing at
+    expect(rate.slice(0, at).at(-1)).toEqual({ fn: 'set', value: 1, time: 0.5 })
     expect(ramp.value).toBeCloseTo(2 ** (7 / 12), 12)
     expect(ramp.time).toBeCloseTo(0.5 + glideSeconds(0.74), 12)
     // the gain stays up, and the release moves to the new note's end
@@ -288,7 +304,7 @@ describe('sampler voice', () => {
   })
 
   test('slide after a ONCE sample ran out starts fresh', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp({ buffer: sine(0.5) }))
     v.play(ev(0, 2, 33), 0)
     v.play(ev(1, 1.5, 36, 33), 0)
@@ -297,7 +313,7 @@ describe('sampler voice', () => {
   })
 
   test('slide on a LOOP sample keeps bending after the sample length', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, { ...sampleSound, loop: true }, 0.8, smp({ buffer: sine(0.5) }))
     v.play(ev(0, 2, 33), 0)
     v.play(ev(1, 1.5, 36, 33), 0)
@@ -305,7 +321,7 @@ describe('sampler voice', () => {
   })
 
   test('LOOP loops the seamed middle', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const s = smp()
     const v = createBassVoice(ctx, ctx.destination, { ...sampleSound, loop: true }, 0.8, s)
     v.play(ev(0, 0.5, 33), 0)
@@ -322,7 +338,7 @@ describe('sampler voice', () => {
   })
 
   test('ONCE plays once', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const s = smp()
     createBassVoice(ctx, ctx.destination, sampleSound, 0.8, s).play(ev(0, 0.5, 33), 0)
     expect(made.src[0].loop).toBe(false)
@@ -330,7 +346,7 @@ describe('sampler voice', () => {
   })
 
   test('ONCE / LOOP change takes effect from the next note', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     v.play(ev(0, 0.5, 33), 0)
     v.update({ ...sampleSound, loop: true }, 0.8, 0.2)
@@ -340,7 +356,7 @@ describe('sampler voice', () => {
   })
 
   test('filter follows FILTER', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     expect(made.filter[0].frequency.value).toBeCloseTo(filterHz(0.9), 9)
     v.update({ ...sampleSound, filter: 0.5 }, 0.8, 2)
@@ -348,7 +364,7 @@ describe('sampler voice', () => {
   })
 
   test('update moves GRIT and level on the sampler too, without new nodes', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     const nodes = made.gain.length + made.filter.length + made.shaper.length + made.src.length
     v.update({ ...sampleSound, grit: 1 }, 0, 2)
@@ -359,7 +375,7 @@ describe('sampler voice', () => {
   })
 
   test('update retunes a held note', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     v.play(ev(0, 1, 33), 0)
     v.update(sampleSound, 0.8, 0.5, smp({ home: 32 }))
@@ -371,8 +387,22 @@ describe('sampler voice', () => {
     expect(made.src[1].playbackRate.value).toBeCloseTo(2 ** (1 / 12), 12)
   })
 
+  test('a retune before a scheduled slide keeps the slide', () => {
+    const { ctx, made } = fakeCtx(true)
+    const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
+    v.play(ev(0, 0.5, 33), 0)
+    v.play(ev(0.5, 1, 40, 33), 0)
+    v.update(sampleSound, 0.8, 0.3, smp({ home: 32 }))
+    const rate = made.src[0].playbackRate.calls
+    expect(rate.some((c) => c.fn === 'exp' && c.time > 0.5)).toBe(true)
+    expect(rate.some((c) => c.fn === 'target')).toBe(false)
+    // the next note uses the new home note
+    v.play(ev(2, 2.5, 33), 0)
+    expect(made.src[1].playbackRate.value).toBeCloseTo(2 ** (1 / 12), 12)
+  })
+
   test('update ignores another sample (a new sound builds a new voice)', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     v.play(ev(0, 1, 33), 0)
     v.update(sampleSound, 0.8, 0.5, smp({ id: 'b'.repeat(64), home: 20 }))
@@ -380,7 +410,7 @@ describe('sampler voice', () => {
   })
 
   test('stopAll fades and stops every live source, and is safe twice', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     v.play(ev(0, 0.5, 33), 0)
     v.play(ev(0.5, 1, 36), 0)
@@ -395,7 +425,7 @@ describe('sampler voice', () => {
   })
 
   test('disconnect stops live sources and is safe twice', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sampleSound, 0.8, smp())
     v.play(ev(0, 0.5, 33), 0)
     v.disconnect(0.3)
@@ -410,7 +440,7 @@ describe('sampler voice', () => {
   })
 
   test('808 SUB ignores a sample', () => {
-    const { ctx, made } = fakeCtx()
+    const { ctx, made } = fakeCtx(true)
     const v = createBassVoice(ctx, ctx.destination, sound, 0.8, smp())
     v.play(ev(0, 0.5, 33), 0)
     expect(made.osc).toHaveLength(1)
