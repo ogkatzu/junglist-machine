@@ -6,7 +6,7 @@ The panel is styled after a 90s hardware drum machine.
 
 ## Status
 
-**v0.8.0: Bass.** Press **BASS** to pick a bass sound, press a LINE for a ready-made bassline, and edit it on a note screen where every note fits the key. ARRANGE gets a BASS row, and each row has MUTE, SOLO and VOLUME.
+**v0.9.0: Bass library.** Load your own bass sounds with **LOAD** on the BASS screen, tune each one once by ear with **TUNE**, and play it from the note screen next to 808 SUB. Each sound gets its own faders, including a new FILTER.
 
 **v0.7.1: Tidier panel.** Keys, labels, faders and the cartridge line up cleanly across the panel.
 
@@ -74,6 +74,7 @@ src/
 - [v0.6 export spec](docs/superpowers/specs/2026-12-17-export-v0.6-design.md): rendering a WAV
 - [v0.7 help spec](docs/superpowers/specs/2026-12-17-help-v0.7-design.md): HELP, SHOW ME and the help-coverage rule
 - [v0.8 bass spec](docs/superpowers/specs/2026-12-18-bass-v0.8-design.md): the BASS screen, the bass row and lane MUTE / SOLO / VOLUME
+- [v0.9 bass library spec](docs/superpowers/specs/2026-12-27-bass-library-v0.9-design.md): loading, tuning and playing your own bass sounds
 
 Every control on the panel has a help entry in `src/ui/help/content.ts` and a matching `data-help` tag; `src/ui/help/coverage.test.tsx` fails when one is missing. Add the entry in the same change as the control.
 
