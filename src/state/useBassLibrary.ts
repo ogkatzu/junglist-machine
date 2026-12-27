@@ -17,8 +17,9 @@ export interface BassLibrary {
   ready: boolean
   /** A–Z */
   records: BassRecord[]
-  /** adds the files that decode, are 20 s or shorter and aren't in the library yet; added is the last new id */
-  load(files: File[]): Promise<{ added: string | null; skipped: number }>
+  /** adds the files that decode, are 20 s or shorter and aren't in the library yet; added is the last new id,
+   * duplicates the files already in it, skipped the rest that weren't added */
+  load(files: File[]): Promise<{ added: string | null; skipped: number; duplicates: number }>
   remove(id: string): Promise<void>
   /** moves the home note and fine tuning, and saves at once */
   tune(id: string, change: { semitones?: number; fineSteps?: number }): void
@@ -50,7 +51,8 @@ function deferred() {
 
 const saveFailed = (e: unknown) => console.error('could not save the bass library', e)
 
-export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuffer) => Promise<AudioBuffer>): BassLibrary {
+/** store: undefined while storage opens; null when the browser refuses it (the library is then empty, and keeps nothing) */
+export function useBassLibrary(store: ProjectStore | null | undefined, decode: (b: ArrayBuffer) => Promise<AudioBuffer>): BassLibrary {
   const [records, setRecords] = useState<BassRecord[]>([])
   const [ready, setReady] = useState(false)
   // decoded sounds; a new map when one is added, so sample() gives a new answer
@@ -67,10 +69,10 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
   const mounted = useRef(true)
   const decodeRef = useRef(decode)
   // callers may hold a whenSample from before the store opened
-  const storeRef = useRef(store)
+  const storeRef = useRef(store ?? null)
   useEffect(() => {
     decodeRef.current = decode
-    storeRef.current = store
+    storeRef.current = store ?? null
   })
 
   useEffect(() => {
@@ -91,7 +93,13 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
   }, [])
 
   useEffect(() => {
-    if (!store) return
+    if (store === undefined) return
+    if (store === null) {
+      // storage refused: an empty library (ready, below), so nothing waits on it
+      readOk.current = true
+      read.current.resolve()
+      return
+    }
     let alive = true
     store
       .listBassSounds()
@@ -192,6 +200,7 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
     async (files: File[]) => {
       let added: string | null = null
       let skipped = 0
+      let duplicates = 0
       // never judge "already in the library" from a list that hasn't been read
       await read.current.promise
       for (const file of files) {
@@ -201,7 +210,10 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
           if (!store) throw new Error('no storage yet')
           const bytes = await file.arrayBuffer()
           const id = await audioId(bytes)
-          if (!(await claim(store, id))) throw new Error('already in the library')
+          if (!(await claim(store, id))) {
+            duplicates++
+            continue
+          }
           claimed = id
           // decoding may take the bytes over, so it gets a copy
           const buffer = await decodeRef.current(bytes.slice(0))
@@ -226,7 +238,7 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
           if (claimed) adding.current.delete(claimed)
         }
       }
-      return { added, skipped }
+      return { added, skipped, duplicates }
     },
     [commit, keep, claim],
   )
@@ -291,8 +303,10 @@ export function useBassLibrary(store: ProjectStore | null, decode: (b: ArrayBuff
     [commit, claim],
   )
 
+  // with storage refused the empty library is all there is
+  const isReady = ready || store === null
   return useMemo(
-    () => ({ ready, records, load, remove, tune, remember, sample, whenSample, importSample }),
-    [ready, records, load, remove, tune, remember, sample, whenSample, importSample],
+    () => ({ ready: isReady, records, load, remove, tune, remember, sample, whenSample, importSample }),
+    [isReady, records, load, remove, tune, remember, sample, whenSample, importSample],
   )
 }

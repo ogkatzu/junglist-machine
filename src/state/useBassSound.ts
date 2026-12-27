@@ -10,6 +10,7 @@ import { missingSample, useBassLibrary, type BassLibrary } from './useBassLibrar
 
 export const GONE_NOTICE = "THIS SONG'S SAMPLE IS GONE: PLAYING 808 SUB"
 const skippedNotice = (n: number) => `${n} ${n === 1 ? 'FILE' : 'FILES'} SKIPPED: NOT A SOUND OR TOO LONG`
+const duplicatesNotice = (n: number) => `${n} ALREADY IN THE LIST`
 
 export interface BassSoundControls {
   lib: BassLibrary
@@ -38,6 +39,7 @@ export interface BassSoundControls {
 export function useBassSound({
   engine,
   store,
+  project,
   song,
   dispatch,
   onBassScreen,
@@ -45,11 +47,13 @@ export function useBassSound({
   engine: AudioEngine
   /** undefined while storage opens; null when the browser refuses it */
   store: ProjectStore | null | undefined
+  /** the open project's id: a new one means another song, whose faders aren't a move */
+  project: string | null
   song: Song
   dispatch(a: SongAction): void
   onBassScreen: boolean
 }): BassSoundControls {
-  const lib = useBassLibrary(store ?? null, (b) => engine.decode(b))
+  const lib = useBassLibrary(store, (b) => engine.decode(b))
   const sound = song.bass.sound
   const missing = missingSample(sound, lib)
   const record = lib.records.find((r) => r.id === sound.id) ?? null
@@ -69,10 +73,15 @@ export function useBassSound({
   const sample = isSampleId(sound.id) ? lib.sample(sound.id) : null
   useEffect(() => engine.setBassSample(sample), [engine, sample])
 
-  // fader moves, RESET, ONCE / LOOP, picks, undo and redo: the sample remembers where you left it
+  // fader moves, RESET, ONCE / LOOP, undo and redo: the sample remembers where you left it. Opening or
+  // switching to a song, a pick and the library arriving are not moves, so they write nothing
+  const seen = useRef({ project, sound })
   useEffect(() => {
-    if (lib.records.some((r) => r.id === sound.id)) lib.remember(sound.id, sound)
-  }, [lib, sound])
+    const before = seen.current
+    seen.current = { project, sound }
+    const moved = before.project === project && before.sound !== sound && before.sound.id === sound.id
+    if (moved && lib.records.some((r) => r.id === sound.id)) lib.remember(sound.id, sound)
+  }, [lib, project, sound])
 
   // stops on START, HEAR, another sound, leaving the screen and unmount (the cleanup)
   useEffect(() => {
@@ -118,8 +127,9 @@ export function useBassSound({
 
   async function load(files: File[]) {
     setNotice(null)
-    const { added, skipped } = await lib.load(files)
-    if (skipped > 0) setNotice(skippedNotice(skipped))
+    const { added, skipped, duplicates } = await lib.load(files)
+    const lines = [duplicates > 0 && duplicatesNotice(duplicates), skipped > 0 && skippedNotice(skipped)].filter(Boolean)
+    if (lines.length) setNotice(lines.join(' · '))
     if (added) {
       setTuningId(null)
       // a new sample starts from the start settings
@@ -138,8 +148,9 @@ export function useBassSound({
     if (!record) return
     stopSong()
     const id = record.id
-    await prepare()
-    if (soundId.current === id) setTuningId(id)
+    // a sample that won't decode has nothing to tune to
+    const s = await prepare()
+    if (s && soundId.current === id) setTuningId(id)
   }
 
   function note(semitones: 1 | -1) {

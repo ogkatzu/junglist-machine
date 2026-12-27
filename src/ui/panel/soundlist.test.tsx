@@ -90,6 +90,28 @@ test('the notice line takes the header', () => {
   expect(screen.queryByText('3 SOUNDS')).toBeNull()
 })
 
+test('the lit line is scrolled into view when the list arrives after it', () => {
+  // jsdom has no layout: lines are 20 high, the screen shows two
+  const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('sline') ? [...this.parentElement!.children].indexOf(this) * 20 : 0
+  })
+  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20)
+  const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+  try {
+    const props = { records: [] as BassRecord[], current: ZED.id, notice: null, onPick: vi.fn(), onLoad: vi.fn(), onRemove: vi.fn() }
+    const { rerender } = render(<SoundList {...props} />)
+    const box = document.querySelector('.soundlines') as HTMLElement
+    expect(box.scrollTop).toBe(0)
+    rerender(<SoundList {...props} records={[ZED, ARABIAN]} />)
+    // ZED BASS is the third line: 40 to 60
+    expect(box.scrollTop).toBe(20)
+  } finally {
+    top.mockRestore()
+    height.mockRestore()
+    client.mockRestore()
+  }
+})
+
 describe('TunePanel', () => {
   const tune = (over: Partial<Parameters<typeof TunePanel>[0]> = {}) => {
     const props = { record: { ...ZED, fine: -20 }, tuning: false, onTune: vi.fn(), onNote: vi.fn(), onFine: vi.fn(), ...over }

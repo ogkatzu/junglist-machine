@@ -113,7 +113,7 @@ function App({ store: storeSource }: { store?: Promise<ProjectStore> } = {}) {
   // ARRANGE: the lane PATTERN and BARS act on
   const [arrangeLane, setArrangeLane] = useState<Lane>('break')
   const zoom = usePanelZoom()
-  const bass = useBassSound({ engine, store, song, dispatch, onBassScreen: view === 'bass' })
+  const bass = useBassSound({ engine, store, project: projectId, song, dispatch, onBassScreen: view === 'bass' })
   // counts START presses, so one still waiting for its bass sample gives up after STOP or a newer START
   const playSeq = useRef(0)
 

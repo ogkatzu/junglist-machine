@@ -58,7 +58,8 @@ export function SoundList({
     if (!box || !line) return
     if (line.offsetTop < box.scrollTop) box.scrollTop = line.offsetTop
     else if (line.offsetTop + line.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = line.offsetTop + line.offsetHeight - box.clientHeight
-  }, [current])
+    // the lines too: a song opened before the library arrived has its lit line only once the list is in
+  }, [current, records])
 
   /** any key but REMOVE disarms SURE? */
   const act = (f: () => void) => () => {

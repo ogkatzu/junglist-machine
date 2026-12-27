@@ -32,9 +32,9 @@ beforeEach(() => {
   fakeDecode.mockClear()
 })
 
-async function ready(store: ProjectStore | null = memoryStore(), decode = fakeDecode) {
+async function ready(store: ProjectStore | null | undefined = memoryStore(), decode = fakeDecode) {
   const hook = renderHook(({ s }) => useBassLibrary(s, decode), { initialProps: { s: store } })
-  if (store) await waitFor(() => expect(hook.result.current.ready).toBe(true))
+  if (store !== undefined) await waitFor(() => expect(hook.result.current.ready).toBe(true))
   return hook
 }
 
@@ -51,7 +51,7 @@ describe('useBassLibrary', () => {
   test('load adds files, guesses home and skips duplicates and long files', async () => {
     const store = memoryStore()
     const { result } = await ready(store)
-    let out = { added: null as string | null, skipped: -1 }
+    let out = { added: null as string | null, skipped: -1, duplicates: -1 }
     await act(async () => {
       out = await result.current.load([
         fileOf('Dred Bass - 4A.wav', 1, 55),
@@ -61,18 +61,18 @@ describe('useBassLibrary', () => {
       ])
     })
     const id = await audioId(bytesOf(1, 55))
-    expect(out).toEqual({ added: id, skipped: 3 })
+    expect(out).toEqual({ added: id, skipped: 2, duplicates: 1 })
     expect(result.current.records).toEqual([
       { id, name: 'DRED BASS', home: 33, fine: 0, last: SAMPLE_START, addedAt: expect.any(Number) },
     ])
     expect(await store.listBassSounds()).toEqual(result.current.records)
     expect(await store.getAudio(id)).toEqual({ bytes: bytesOf(1, 55), type: 'audio/wav' })
 
-    // already in the library: skipped
+    // already in the library: counted apart from the files that aren't sounds
     await act(async () => {
       out = await result.current.load([fileOf('again.wav', 1, 55)])
     })
-    expect(out).toEqual({ added: null, skipped: 1 })
+    expect(out).toEqual({ added: null, skipped: 0, duplicates: 1 })
     expect(result.current.records).toHaveLength(1)
   })
 
@@ -112,7 +112,7 @@ describe('useBassLibrary', () => {
     const store = memoryStore()
     const r = await stored(store, 'DRED', 55)
     const { result, rerender } = renderHook(({ s }) => useBassLibrary(s, fakeDecode), {
-      initialProps: { s: null as ProjectStore | null },
+      initialProps: { s: undefined as ProjectStore | undefined },
     })
     const pending = result.current.whenSample(r.id)
     const gone = result.current.whenSample('f'.repeat(64))
@@ -145,7 +145,7 @@ describe('useBassLibrary', () => {
     store.listBassSounds = () => gate.then(list)
     const { result } = renderHook(() => useBassLibrary(store, fakeDecode))
     expect(result.current.ready).toBe(false)
-    let out = { added: null as string | null, skipped: -1 }
+    let out = { added: null as string | null, skipped: -1, duplicates: -1 }
     await act(async () => {
       const loading = result.current.load([fileOf('Dred.wav', 1, 55)])
       await audioId(bytesOf(1, 55))
@@ -153,7 +153,7 @@ describe('useBassLibrary', () => {
       open()
       out = await loading
     })
-    expect(out).toEqual({ added: null, skipped: 1 })
+    expect(out).toEqual({ added: null, skipped: 0, duplicates: 1 })
     expect(await store.listBassSounds()).toEqual([r])
     expect(result.current.records).toEqual([r])
   })
@@ -166,11 +166,11 @@ describe('useBassLibrary', () => {
     store.listBassSounds = vi.fn().mockRejectedValueOnce(new Error('busy')).mockImplementation(list)
     const { result } = renderHook(() => useBassLibrary(store, fakeDecode))
     await waitFor(() => expect(err).toHaveBeenCalled())
-    let out = { added: null as string | null, skipped: -1 }
+    let out = { added: null as string | null, skipped: -1, duplicates: -1 }
     await act(async () => {
       out = await result.current.load([fileOf('Dred.wav', 1, 55), fileOf('new.wav', 1, 80, 3)])
     })
-    expect(out).toEqual({ added: await audioId(bytesOf(1, 80, 3)), skipped: 1 })
+    expect(out).toEqual({ added: await audioId(bytesOf(1, 80, 3)), skipped: 0, duplicates: 1 })
     expect((await list()).find((x) => x.id === r.id)).toEqual(r)
     expect(result.current.ready).toBe(false)
     err.mockRestore()
@@ -186,7 +186,7 @@ describe('useBassLibrary', () => {
     const gate = new Promise<void>((res) => (open = res))
     const slow = vi.fn((b: ArrayBuffer) => gate.then(() => fakeDecode(b)))
     const { result } = await ready(store, slow)
-    let outs: { added: string | null; skipped: number }[] = []
+    let outs: { added: string | null; skipped: number; duplicates: number }[] = []
     await act(async () => {
       const both = Promise.all([result.current.load([fileOf('a.wav', 1, 55)]), result.current.load([fileOf('b.wav', 1, 55)])])
       // both loads have hashed their file before the import starts
@@ -199,14 +199,35 @@ describe('useBassLibrary', () => {
     })
     expect(result.current.records).toHaveLength(1)
     expect(put).toHaveBeenCalledTimes(1)
-    expect(outs.reduce((n, o) => n + o.skipped, 0)).toBeGreaterThanOrEqual(1)
+    expect(outs.reduce((n, o) => n + o.duplicates, 0)).toBeGreaterThanOrEqual(1)
   })
 
   test('whenSample does not hang after unmount', async () => {
-    const { result, unmount } = renderHook(() => useBassLibrary(null, fakeDecode))
+    const { result, unmount } = renderHook(() => useBassLibrary(undefined, fakeDecode))
     const pending = result.current.whenSample('f'.repeat(64))
     unmount()
     await expect(pending).resolves.toBeNull()
+  })
+
+  test('with storage refused the library is ready and empty, and load, import, tune, remember and remove all settle', async () => {
+    const { result } = await ready(null)
+    expect(result.current.records).toEqual([])
+    const bytes = bytesOf(1, 55)
+    const id = await audioId(bytes)
+    expect(missingSample({ id, ...SAMPLE_START }, result.current)).toBe(true)
+    let out = { added: 'x' as string | null, skipped: -1, duplicates: -1 }
+    await act(async () => {
+      await result.current.importSample({ id, name: 'WOBBLE', home: 40, fine: 0, bytes, type: 'audio/wav' }, SAMPLE_START)
+      out = await result.current.load([fileOf('a.wav', 1, 55), fileOf('b.wav', 1, 80, 1)])
+    })
+    expect(out).toEqual({ added: null, skipped: 2, duplicates: 0 })
+    await expect(result.current.whenSample(id)).resolves.toBeNull()
+    act(() => {
+      result.current.tune(id, { semitones: 1 })
+      result.current.remember(id, SAMPLE_START)
+    })
+    await act(() => result.current.remove(id))
+    expect(result.current.records).toEqual([])
   })
 
   test('two tunes in one go both count and are saved', async () => {
@@ -277,7 +298,7 @@ describe('useBassLibrary', () => {
     const store = memoryStore()
     const r = await stored(store, 'DRED', 55)
     const { result, rerender } = renderHook(({ s }) => useBassLibrary(s, fakeDecode), {
-      initialProps: { s: null as ProjectStore | null },
+      initialProps: { s: undefined as ProjectStore | undefined },
     })
     const absent = { id: 'f'.repeat(64), ...SAMPLE_START }
     const present = { id: r.id, ...SAMPLE_START }

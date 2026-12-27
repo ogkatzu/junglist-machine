@@ -35,6 +35,8 @@ function open(): Promise<IDBDatabase> {
 /** Projects and break audio in the browser's IndexedDB. Rejects when the browser refuses storage. */
 export async function idbStore(): Promise<ProjectStore> {
   const db = await open()
+  // a newer tab upgrading the database must never be blocked by this one
+  db.onversionchange = () => db.close()
   const store = (name: string, mode: IDBTransactionMode = 'readonly') => db.transaction(name, mode).objectStore(name)
   return {
     async list() {

@@ -243,3 +243,84 @@ test('TUNE while the song plays stops the song first', async () => {
   await waitFor(() => expect(fake.tune).toHaveBeenCalledWith(true))
   expect(fake.stop.mock.invocationCallOrder[0]).toBeLessThan(fake.tune.mock.invocationCallOrder.at(-1)!)
 })
+
+test('a file already in the list says so, apart from files that are not sounds', async () => {
+  await onBass()
+  await loadDred(14)
+  fake.decode.mockRejectedValueOnce(new Error('not audio'))
+  await loadFiles(file('Dred Bass.wav', 14), file('junk.wav', 15))
+  expect(await screen.findByText('1 ALREADY IN THE LIST · 1 FILE SKIPPED: NOT A SOUND OR TOO LONG')).toBeInTheDocument()
+  await loadFiles(file('Dred Bass.wav', 14))
+  expect(await screen.findByText('1 ALREADY IN THE LIST')).toBeInTheDocument()
+})
+
+/** DRED in the library, last left with GRIT at 0.5; ONE (open last) and TWO both use it with other faders. */
+async function twoSongsOnDred() {
+  const store = memoryStore()
+  const bytes = new Uint8Array([16, 16, 16]).buffer
+  const id = await audioId(bytes)
+  const last = { ...SAMPLE_START, grit: 0.5 }
+  await store.putAudio(id, bytes, 'audio/wav')
+  await store.putBassSound({ id, name: 'DRED', home: 33, fine: 0, last, addedAt: 1 })
+  const song = (name: string, grit: number): Song => {
+    const s = createSong(name)
+    return { ...s, bass: { ...s.bass, sound: { id, ...SAMPLE_START, grit } } }
+  }
+  const now = vi.spyOn(Date, 'now')
+  now.mockReturnValue(1000)
+  await store.save('p2', song('Two', 0.8))
+  now.mockReturnValue(2000)
+  await store.save('p1', song('One', 0.2))
+  now.mockRestore()
+  await store.setLast('p1')
+  return { store, id, last }
+}
+
+test('opening or switching to a song leaves the sample\'s last fader values alone', async () => {
+  const { store, last } = await twoSongsOnDred()
+  render(<App store={Promise.resolve(store)} />)
+  await screen.findByText('ONE ▾')
+  press('BASS')
+  await waitFor(() => expect(lit()).toBe('DRED'))
+  await waitFor(() => expect(lastSong().bass.sound.grit).toBe(0.2))
+  fireEvent.click(screen.getByRole('button', { name: 'Projects: ONE' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^TWO/ }))
+  await screen.findByText('TWO ▾')
+  await waitFor(() => expect(lastSong().bass.sound.grit).toBe(0.8))
+  // give any write a moment to land
+  await act(() => new Promise((res) => setTimeout(res, 20)))
+  expect((await store.listBassSounds())[0].last).toEqual(last)
+  // a fader move still writes
+  nudge('GRIT', 'ArrowUp')
+  await waitFor(async () => expect((await store.listBassSounds())[0].last.grit).toBe(lastSong().bass.sound.grit))
+})
+
+test('TUNE stays off when the sample will not decode', async () => {
+  const { store } = await twoSongsOnDred()
+  fake.decode.mockRejectedValue(new Error('not audio'))
+  render(<App store={Promise.resolve(store)} />)
+  await screen.findByText('ONE ▾')
+  press('BASS')
+  await waitFor(() => expect(lit()).toBe('DRED'))
+  await act(async () => press('TUNE'))
+  await act(() => new Promise((res) => setTimeout(res, 20)))
+  expect(fake.tune).not.toHaveBeenCalledWith(true)
+  expect(screen.getByRole('button', { name: 'TUNE' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('with storage refused, IMPORT FILE still opens a song that carries a sample, and LOAD says it skipped', async () => {
+  render(<App store={Promise.reject(new Error('no storage'))} />)
+  await waitFor(() => expect(fake.setSong).toHaveBeenCalled())
+  press('BASS')
+  const song = createSong('Friend')
+  const bytes = new Uint8Array([18, 18, 18]).buffer
+  const id = await audioId(bytes)
+  const jungle = encodeProject({ ...song, bass: { ...song.bass, sound: { id, ...SAMPLE_START } } }, null, { name: 'WOBBLE', home: 40, fine: 10, bytes, type: 'audio/wav' })
+  fireEvent.click(screen.getByRole('button', { name: /^Projects: / }))
+  fireEvent.change(await screen.findByLabelText('Choose a project file'), { target: { files: [new File([jungle], 'friend.jungle')] } })
+  await screen.findByText('FRIEND ▾')
+  expect(await screen.findByText("THIS SONG'S SAMPLE IS GONE: PLAYING 808 SUB")).toBeInTheDocument()
+  expect(lit()).toBe('808 SUB')
+  await loadFiles(file('Dred Bass.wav', 17))
+  expect(await screen.findByText('1 FILE SKIPPED: NOT A SOUND OR TOO LONG')).toBeInTheDocument()
+})

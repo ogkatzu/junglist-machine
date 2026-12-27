@@ -150,3 +150,18 @@ test('keeps v1 projects and audio when upgrading to v2', async () => {
   expect(new Uint8Array((await store.getAudio('a1'))!.bytes)).toEqual(new Uint8Array([3, 3, 3]))
   expect(await store.listBassSounds()).toEqual([])
 })
+
+test('an open store never blocks a later upgrade', async () => {
+  globalThis.indexedDB = new IDBFactory()
+  await idbStore()
+  const outcome = await new Promise<string>((resolve) => {
+    const req = indexedDB.open('junglist-machine', 99)
+    req.onblocked = () => resolve('blocked')
+    req.onsuccess = () => {
+      req.result.close()
+      resolve('opened')
+    }
+    req.onerror = () => resolve('error')
+  })
+  expect(outcome).toBe('opened')
+})
