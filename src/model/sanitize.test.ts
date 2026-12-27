@@ -224,6 +224,16 @@ describe('sanitizeBassRecord', () => {
     expect(sanitizeBassRecord({ id, name: 'X', home: 3, fine: -400 })).toMatchObject({ home: 21, fine: -50 })
     expect(sanitizeBassRecord({ id, name: 'X', home: 33.6, fine: 14 })).toMatchObject({ home: 34, fine: 10 })
   })
+  it('uses A1 (33) when home is missing or not a number', () => {
+    expect(sanitizeBassRecord({ id, name: 'X' })!.home).toBe(33)
+    expect(sanitizeBassRecord({ id, name: 'X', home: 'low' })!.home).toBe(33)
+  })
+  it('never returns -0 for fine', () => {
+    expect(Object.is(sanitizeBassRecord({ id, name: 'X', fine: -4 })!.fine, 0)).toBe(true)
+  })
+  it('trims a name again after cutting it', () => {
+    expect(sanitizeBassRecord({ id, name: 'a'.repeat(23) + ' bcd' })!.name).toBe('a'.repeat(23))
+  })
   it('fills last from SAMPLE_START, clamps it, and keeps name and addedAt tidy', () => {
     const r = sanitizeBassRecord({ id, name: ' ' + 'q'.repeat(40), last: { grit: 5, tail: 'x', loop: true }, addedAt: 'no' })!
     expect(r.last).toEqual({ ...SAMPLE_START, grit: 1, loop: true })

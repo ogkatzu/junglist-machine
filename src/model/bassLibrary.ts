@@ -19,6 +19,8 @@ export const HOME_MAX = 60
 export const FINE_STEP = 10
 export const FINE_MAX = 50
 export const NAME_MAX = 24
+/** A1: where an unsure home note starts. */
+export const HOME_DEFAULT = 33
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
@@ -30,6 +32,7 @@ export function bassNameFromFile(fileName: string): string {
     .trim()
     .toUpperCase()
     .slice(0, NAME_MAX)
+    .trim()
 }
 
 export function sortRecords(list: BassRecord[]): BassRecord[] {

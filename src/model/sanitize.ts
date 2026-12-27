@@ -21,7 +21,7 @@ import {
   type LaneMix,
   type LineId,
 } from './bass'
-import { FINE_MAX, FINE_STEP, HOME_MAX, HOME_MIN, NAME_MAX as BASS_NAME_MAX, type BassRecord } from './bassLibrary'
+import { FINE_MAX, HOME_DEFAULT, FINE_STEP, HOME_MAX, HOME_MIN, NAME_MAX as BASS_NAME_MAX, type BassRecord } from './bassLibrary'
 import { emptyStep, STEPS_PER_BAR, type GrooveId, type Pattern, type PatternBars, type PatternId, type Roll, type Step } from './pattern'
 import { clampTempo, createSong, type NoteName, type ScaleName, type Song } from './song'
 
@@ -133,7 +133,7 @@ function bassSoundFrom(sound: Rec): BassSound {
 /** A library record read from IndexedDB: anything damaged is dropped, anything missing gets a safe value. */
 export function sanitizeBassRecord(raw: unknown): BassRecord | null {
   if (!isRec(raw) || typeof raw.id !== 'string' || !isSampleId(raw.id)) return null
-  const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, BASS_NAME_MAX) : ''
+  const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, BASS_NAME_MAX).trim() : ''
   if (!name) return null
   const last = isRec(raw.last) ? raw.last : {}
   const d = SAMPLE_START
@@ -147,8 +147,8 @@ export function sanitizeBassRecord(raw: unknown): BassRecord | null {
   return {
     id: raw.id,
     name,
-    home: num(raw.home) ? clamp(Math.round(raw.home), HOME_MIN, HOME_MAX) : HOME_MIN,
-    fine: num(raw.fine) ? clamp(Math.round(raw.fine / FINE_STEP) * FINE_STEP, -FINE_MAX, FINE_MAX) : 0,
+    home: num(raw.home) ? clamp(Math.round(raw.home), HOME_MIN, HOME_MAX) : HOME_DEFAULT,
+    fine: num(raw.fine) ? clamp(Math.round(raw.fine / FINE_STEP) * FINE_STEP, -FINE_MAX, FINE_MAX) || 0 : 0,
     last: values,
     addedAt: num(raw.addedAt) ? raw.addedAt : 0,
   }

@@ -18,6 +18,9 @@ describe('bassNameFromFile', () => {
     expect(bassNameFromFile('Gang Sub.wav')).toBe('GANG SUB')
     expect(bassNameFromFile('x - 10B.aiff')).toBe('X')
   })
+  it('does not end in a space after the cut', () => {
+    expect(bassNameFromFile('a'.repeat(23) + ' bcd.wav')).toBe('A'.repeat(23))
+  })
   it('cuts a long name to 24 characters', () => {
     expect(bassNameFromFile('a'.repeat(40) + '.wav')).toBe('A'.repeat(24))
   })
